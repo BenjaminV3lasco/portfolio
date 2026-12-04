@@ -26,17 +26,18 @@ También agregué un **Modo Clásico** para ver el contenido de forma más direc
 ## Qué tiene
 
 - Escena 3D low poly con texturas pixeladas de pared, madera, piso y tela, e iluminación suave.
-- Objetos interactivos con tooltip, hover y brillo suave.
+- Al acercar el puntero, el brillo del indicador y el de la superficie suben y bajan suavemente, sin apagarse del todo. Al alejar el puntero, ambos se desvanecen hasta recuperar la iluminación normal.
 - Teléfono con doce teclas: se iluminan al pasar el mouse o enfocarlas con el teclado y reproducen un tono corto al pulsarlas. Respetan el control de efectos de sonido.
 - Placa de desarrollo, servidor pequeño y taza con un detalle de código.
 - Paneles con estilo de videojuego.
 - Acercamiento progresivo a los objetos de las secciones y regreso animado a la habitación. Los paneles se abren al llegar, dejando el objeto centrado a un lado o arriba en el celular. El osito conserva solamente su sonido.
 - Modo clásico con tabs.
-- Música ambiente opcional.
+- En **Opciones → Ajustes → Idioma** podés elegir **Español** o **English** sin salir de la habitación. La elección se guarda en este navegador. El PDF del CV y los videos se mantienen en su idioma original.
+- En **Opciones → Ajustes** podés activar la música y los efectos por separado, y elegir cómo se muestra el indicador al acercar el puntero: **Pulso suave** o **Luz fija**. **Controles** reúne las acciones de la habitación. Cerrá el menú con Volver, Escape o un clic afuera.
 - Efectos de sonido diferenciados, con control independiente de la música y preferencia guardada.
 - Descarga directa del CV.
 - Links de contacto a correo, GitHub y LinkedIn.
-- Proyectos con imágenes, videos, demos y repositorios cuando corresponde.
+- En la PC y en el modo clásico, los videos tienen un reproductor retro con reproducción, pausa, tiempo, volumen y pantalla completa. Los proyectos sin video conservan su captura.
 - Al tocar la PC, la cámara se acerca al monitor. Cada proyecto aparece como una carpeta: se puede buscar por nombre, abrir su ficha y ver sus enlaces o video. Escape vuelve a las carpetas y luego a la habitación; también hay un botón para salir directamente.
 - Paginación de proyectos: tres por página en escritorio y uno en pantallas de hasta 1100 px.
 - Perfil, datos y experiencia laboral separados en pestañas.
@@ -97,7 +98,7 @@ dist/
 
 `src/data/roomNavigation.js` define los encuadres de los objetos en coordenadas globales. `FocusedPanel.jsx` muestra el contenido después del acercamiento y permite volver con el botón de cierre o Escape. La PC conserva su escritorio dentro del monitor. Durante los recorridos no se pueden activar otros objetos.
 
-Los objetos se centran en el espacio libre junto al panel, sin cambiar el ángulo frontal para compensar su ancho. La nariz del osito solo reproduce el sonido, sin mover la cámara.
+Los objetos se centran en el espacio libre junto al panel, sin cambiar el ángulo frontal para compensar su ancho. Al acercar el mouse, la nariz del osito toma un brillo cálido. Tocarla reproduce su sonido sin mover la cámara.
 La puerta EXIT vuelve directamente al encuadre del menú con una transición suave, sin acercarse primero a la puerta.
 
 Para comprobar los encuadres en diez resoluciones y la curva de movimiento: `node check-navigation.mjs`.
@@ -106,7 +107,7 @@ Para comprobar los encuadres en diez resoluciones y la curva de movimiento: `nod
 
 `src/data/skillTree.js` organiza las habilidades por rutas. `SkillsTree.jsx` agrega las conexiones entre rutas; son relaciones de aprendizaje y uso, no requisitos obligatorios.
 
-`src/data/academic.js` conserva los estados y las correlativas de las 45 materias del recorrido, incluidas mis dos optativas aprobadas. `AcademicMap.jsx` muestra cada año completo separado por cuatrimestres. Al elegir una materia se abre su rama de correlativas para cursar en `ConnectionMap.jsx`, con zoom y arrastre. Las materias compartidas tienen accesos a su rama principal para evitar cruces. Aprobadas, regularizadas y en curso tienen colores y etiquetas diferentes, sin repetir los requisitos en otra lista. Los requisitos para rendir siguen conservados en los datos. Los criterios y fuentes están en `ACADEMIC-DATA.md`; los PDF personales y las notas no se publican.
+`src/data/academic.js` conserva los estados y las correlativas de las 45 materias del recorrido, incluidas mis dos optativas aprobadas. `AcademicMap.jsx` muestra cada año completo separado por cuatrimestres. Al elegir una materia se abre su rama de correlativas para cursar en `ConnectionMap.jsx`, con zoom y arrastre. Cada materia tiene una única tarjeta. El recorrido muestra sus requisitos directos arriba y las materias que la requieren abajo; «Plan completo» reúne todas las conexiones. Una línea continua indica aprobación previa y una discontinua, regularidad. Aprobadas, regularizadas y en curso tienen colores y etiquetas diferentes, sin repetir los requisitos en otra lista. Los requisitos para rendir siguen conservados en los datos. Los criterios y fuentes están en `ACADEMIC-DATA.md`; los PDF personales y las notas no se publican.
 
 La integridad del mapa académico se comprueba con `node check-academic.mjs`.
 
