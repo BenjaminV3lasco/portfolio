@@ -1,9 +1,35 @@
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import React, { createContext, useContext, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { deskTop, deskItems, onDesk, phoneKeys, phoneKeySize } from "../data/deskLayout.js";
 
+import { useLanguage } from "../i18n/Language.jsx";
+import { ArcadeMug, ArcadeStick, ChipPrint } from "./ArcadeProps.jsx";
+
 const ProximityContext = createContext(null);
+
+function useHintPulse() {
+  const phase = useRef(0);
+  const proximity = useRef(0);
+  return (weight, cursor, delta) => {
+    if (!cursor.enabled) {
+      phase.current = proximity.current = 0;
+      return 0;
+    }
+
+    const target = cursor.visible ? weight : 0;
+    proximity.current = THREE.MathUtils.damp(proximity.current, target,
+      target > proximity.current ? 9 : 6, delta);
+    if (target === 0 && proximity.current < 0.001) {
+      phase.current = proximity.current = 0;
+      return 0;
+    }
+
+    phase.current = (phase.current + delta / 2.4) % 1;
+    const intensity = cursor.pulsing ? 0.62 + 0.38 * Math.sin(2 * Math.PI * phase.current) : 0.65;
+    return proximity.current * intensity;
+  };
+}
 
 // Small, deterministic textures preserve the pixelated look without external assets.
 function surfaceTexture(kind, repeat) {
@@ -56,6 +82,7 @@ export function RetroRoom({
   phoneSurface,
   phoneInteraction,
   proximityEnabled = true,
+  pulseHints,
   activeSection,
   hoveredSection,
   onHoverSection,
@@ -65,23 +92,31 @@ export function RetroRoom({
   onUnhoverSection,
 }) {
   const proximity = useRef({ x: 0, y: 0, visible: false, enabled: false });
+  const eventSource = useThree(state => state.events.connected);
   proximity.current.enabled = proximityEnabled;
+  proximity.current.pulsing = pulseHints;
+  proximity.current.overObject = Boolean(hoveredSection);
   useEffect(() => {
     function move(event) {
-      proximity.current.visible = event.pointerType === "mouse" && event.target instanceof HTMLCanvasElement;
+      proximity.current.visible = event.pointerType === "mouse" || event.pointerType === "pen";
       proximity.current.x = event.clientX;
       proximity.current.y = event.clientY;
     }
     function hide() { proximity.current.visible = false; }
-    window.addEventListener("pointermove", move, { passive: true });
+    if (!eventSource) return;
+    eventSource.addEventListener("pointermove", move, { capture: true, passive: true });
+    eventSource.addEventListener("pointerleave", hide);
+    eventSource.addEventListener("pointercancel", hide);
     window.addEventListener("blur", hide);
     document.documentElement.addEventListener("pointerleave", hide);
     return () => {
-      window.removeEventListener("pointermove", move);
+      eventSource.removeEventListener("pointermove", move, true);
+      eventSource.removeEventListener("pointerleave", hide);
+      eventSource.removeEventListener("pointercancel", hide);
       window.removeEventListener("blur", hide);
       document.documentElement.removeEventListener("pointerleave", hide);
     };
-  }, []);
+  }, [eventSource]);
   return (
     <ProximityContext.Provider value={proximity}>
     <group position={[0, -1.15, 0]}>
@@ -155,10 +190,20 @@ export function RetroRoom({
 function RoomShell() {
   return (
     <group>
-      <mesh receiveShadow position={[0, -0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh receiveShadow position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[7.6, 7.6, 4, 4]} />
         <primitive object={floorMaterial} attach="material" />
       </mesh>
+      <group position={[-0.25, 0.01, -1.24]}>
+        <mesh receiveShadow>
+          <boxGeometry args={[2.35, 0.02, 1.35]} />
+          <meshStandardMaterial color="#465a59" map={fabricTexture} roughness={1} />
+        </mesh>
+        {[-1, 1].map(side => <mesh key={side} receiveShadow position={[side * 1.05, 0.011, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[0.055, 1.35]} />
+          <meshStandardMaterial color="#a39677" map={fabricTexture} roughness={1} />
+        </mesh>)}
+      </group>
       <mesh receiveShadow position={[0, 0.045, -3.66]}>
         <boxGeometry args={[7.48, 0.17, 0.06]} />
         <primitive object={darkMaterial} attach="material" />
@@ -216,7 +261,9 @@ function ExitSign({ position = [3.08, 2.28, -3.66] }) {
   );
 }
 
-function LabelPlane({ color = "#f2eadb", height, position, rotation = [0, 0, 0], text, width, square = false }) {
+function LabelPlane({ color = "#f2eadb", height, position, rotation = [0, 0, 0], text: source, width, square = false }) {
+  const { t } = useLanguage();
+  const text = t(source);
   const texture = useMemo(() => {
     const canvas = document.createElement("canvas");
     canvas.width = square ? 96 : 256;
@@ -250,7 +297,8 @@ function LabelPlane({ color = "#f2eadb", height, position, rotation = [0, 0, 0],
 function LeftWallSet() {
   return (
     <group rotation={[0, Math.PI / 2, 0]} position={[-3.72, 0, 0]}>
-      <group position={[0, -0.34, 0]}>
+      <ChipPrint />
+      <group position={[0, -0.34, -0.0725]}>
       <mesh castShadow position={[0.88, 2.08, 0.08]}>
         <boxGeometry args={[0.95, 0.72, 0.055]} />
         <meshStandardMaterial color="#1d2530" roughness={0.9} flatShading />
@@ -272,27 +320,27 @@ function LeftWallSet() {
         <meshStandardMaterial color="#55705d" roughness={0.9} flatShading />
       </mesh>
       </group>
-      <mesh castShadow position={[-1.62, 1.52, 0.08]}>
-        <boxGeometry args={[0.68, 0.08, 0.12]} />
+      <mesh castShadow position={[-1.62, 1.52, 0.1]}>
+        <boxGeometry args={[0.68, 0.08, 0.24]} />
         <meshStandardMaterial color="#2d2522" roughness={0.9} flatShading />
       </mesh>
-      <mesh position={[-1.78, 1.66, 0.12]}>
+      <mesh castShadow position={[-1.78, 1.7, 0.12]}>
         <boxGeometry args={[0.12, 0.28, 0.16]} />
         <meshStandardMaterial color="#594e72" roughness={0.9} flatShading />
       </mesh>
-      <mesh position={[-1.62, 1.66, 0.12]}>
+      <mesh castShadow position={[-1.62, 1.72, 0.12]}>
         <boxGeometry args={[0.12, 0.32, 0.16]} />
         <meshStandardMaterial color="#87613e" roughness={0.9} flatShading />
       </mesh>
-      <mesh position={[-1.46, 1.66, 0.12]}>
+      <mesh castShadow position={[-1.46, 1.685, 0.12]}>
         <boxGeometry args={[0.12, 0.25, 0.16]} />
         <meshStandardMaterial color="#46635a" roughness={0.9} flatShading />
       </mesh>
-      <mesh position={[-0.3, 1.45, 0.1]}>
+      <mesh position={[-0.3, 1.45, -0.0025]}>
         <boxGeometry args={[0.25, 0.22, 0.035]} />
         <meshStandardMaterial color="#d7b357" roughness={0.85} flatShading />
       </mesh>
-      <mesh position={[0.06, 1.32, 0.1]}>
+      <mesh position={[0.06, 1.32, -0.0025]}>
         <boxGeometry args={[0.24, 0.2, 0.035]} />
         <meshStandardMaterial color="#7aa071" roughness={0.85} flatShading />
       </mesh>
@@ -303,21 +351,7 @@ function LeftWallSet() {
 function RoomProps() {
   return (
     <group>
-      <group position={onDesk("mug")}>
-      <mesh castShadow receiveShadow position={[0, 0.14, 0]}>
-        <cylinderGeometry args={[0.11, 0.09, 0.28, 8]} />
-        <meshStandardMaterial color="#b8c6cf" roughness={0.8} flatShading />
-      </mesh>
-      <mesh position={[0, 0.281, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.085, 8]} />
-        <meshStandardMaterial color="#30251e" roughness={0.9} />
-      </mesh>
-      <mesh castShadow position={[0.13, 0.15, 0]}>
-        <torusGeometry args={[0.08, 0.025, 4, 8]} />
-        <meshStandardMaterial color="#b8c6cf" roughness={0.8} flatShading />
-      </mesh>
-      <LabelPlane text="</>" color="#304d53" width={0.12} height={0.1} position={[0, 0.15, 0.105]} />
-      </group>
+      <ArcadeMug position={onDesk("mug")} />
       <FloppyDisk position={onDesk("diskB", 0.0125)} color="#27364a" />
       <FloppyDisk position={onDesk("diskA", 0.0125)} color="#4a2f3d" />
       <DevelopmentServer />
@@ -376,6 +410,7 @@ function CircuitBoard() {
 function LeftFurniture() {
   return (
     <group position={[-2.72, 0, -2.35]}>
+      <ArcadeStick />
       <mesh castShadow receiveShadow position={[0, 0.46, 0]}>
         <boxGeometry args={[0.92, 0.92, 0.42]} />
         <meshStandardMaterial color="#3a2a24" roughness={0.95} flatShading />
@@ -453,16 +488,15 @@ function RedSofa({ onTeddyPress }) {
       </mesh>
       <SofaArm z={-0.9} />
       <SofaArm z={0.9} />
-      <mesh castShadow position={[0.32, 0.49, -0.39]}>
+      <mesh castShadow receiveShadow position={[0.32, 0.49, -0.39]}>
         <boxGeometry args={[0.42, 0.12, 0.66]} />
         <meshStandardMaterial color="#a62c38" map={fabricTexture} roughness={0.98} flatShading />
       </mesh>
-      <mesh castShadow position={[0.32, 0.49, 0.39]}>
+      <mesh castShadow receiveShadow position={[0.32, 0.49, 0.39]}>
         <boxGeometry args={[0.42, 0.12, 0.66]} />
         <meshStandardMaterial color="#a62c38" map={fabricTexture} roughness={0.98} flatShading />
       </mesh>
-      <SofaLeg z={-0.58} />
-      <SofaLeg z={0.58} />
+      {[-0.05, 0.38].flatMap(x => [-0.58, 0.58].map(z => <SofaLeg key={`${x}/${z}`} x={x} z={z} />))}
       <TeddyBear onTeddyPress={onTeddyPress} />
     </group>
   );
@@ -477,9 +511,9 @@ function SofaArm({ z }) {
   );
 }
 
-function SofaLeg({ z }) {
+function SofaLeg({ x, z }) {
   return (
-    <mesh castShadow receiveShadow position={[0.38, 0.12, z]}>
+    <mesh castShadow receiveShadow position={[x, 0.12, z]}>
       <boxGeometry args={[0.1, 0.24, 0.1]} />
       <meshStandardMaterial color="#2d1718" roughness={0.95} flatShading />
     </mesh>
@@ -487,6 +521,25 @@ function SofaLeg({ z }) {
 }
 
 function TeddyBear({ onTeddyPress }) {
+  const proximity = useContext(ProximityContext);
+  const nose = useRef(null);
+  const muzzle = useRef(null);
+  const samplePulse = useHintPulse();
+  const projected = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ camera, gl }, delta) => {
+    const cursor = proximity.current;
+    let glow = 0;
+    if (cursor.enabled && cursor.visible) {
+      nose.current.getWorldPosition(projected).project(camera);
+      const rect = gl.domElement.getBoundingClientRect();
+      const x = rect.left + (1 + projected.x) * rect.width / 2;
+      const y = rect.top + (1 - projected.y) * rect.height / 2;
+      if (Math.abs(projected.z) <= 1) glow = 1 - THREE.MathUtils.smoothstep(Math.hypot(x - cursor.x, y - cursor.y), 8, 62);
+    }
+    const signal = samplePulse(glow, cursor, delta);
+    nose.current.material.emissiveIntensity = signal * 0.24;
+    muzzle.current.material.emissiveIntensity = signal * 0.075;
+  });
   return (
     <group position={[0.21, 0.63, 0.32]} rotation={[-0.14, Math.PI / 2, 0, "YXZ"]} scale={0.7}>
       <mesh castShadow position={[0, 0.08, 0]} scale={[1, 1.08, 0.78]}>
@@ -499,8 +552,8 @@ function TeddyBear({ onTeddyPress }) {
       </mesh>
       <TeddyEar x={-0.13} />
       <TeddyEar x={0.13} />
-      <mesh position={[0, 0.27, 0.133]} scale={[1, 0.7, 0.38]}>
-        <sphereGeometry args={[0.075, 8, 4]} /><meshStandardMaterial color="#c39d6e" roughness={1} flatShading />
+      <mesh ref={muzzle} position={[0, 0.27, 0.133]} scale={[1, 0.7, 0.38]}>
+        <sphereGeometry args={[0.075, 8, 4]} /><meshStandardMaterial color="#c39d6e" emissive="#e2a66c" emissiveIntensity={0} roughness={1} flatShading />
       </mesh>
       <mesh position={[-0.055, 0.33, 0.13]}>
         <boxGeometry args={[0.035, 0.035, 0.025]} />
@@ -517,9 +570,9 @@ function TeddyBear({ onTeddyPress }) {
           onTeddyPress?.();
         }}
       >
-        <mesh>
-          <boxGeometry args={[0.065, 0.045, 0.025]} />
-          <meshStandardMaterial color="#2d1b17" roughness={0.9} flatShading />
+        <mesh ref={nose} scale={[1, 0.72, 0.54]}>
+          <sphereGeometry args={[0.041, 8, 6]} />
+          <meshStandardMaterial color="#40271f" emissive="#f3ad71" emissiveIntensity={0} roughness={0.9} flatShading />
         </mesh>
         <mesh>
           <sphereGeometry args={[0.075, 8, 6]} />
@@ -600,15 +653,20 @@ function Leg({ x, z }) {
 function Computer({ active, hovered, onClick, onPointerMove, onPointerOut, onPointerOver }) {
   const screen = useRef();
   const casing = useRef();
+  const casingHint = useRef(0);
+  const hintColor = useMemo(() => new THREE.Color("#397f70"), []);
   const localLight = useRef();
   const focusedColor = useMemo(() => new THREE.Color("#66736e"), []);
   const roomColor = useMemo(() => new THREE.Color("#c7bda7"), []);
+  const baseColor = useMemo(() => roomColor.clone(), [roomColor]);
 
   useFrame((_, delta) => {
     const blend = 1 - Math.exp(-3 * Math.min(delta, 0.1));
     screen.current.material.emissiveIntensity = THREE.MathUtils.lerp(screen.current.material.emissiveIntensity, active ? 0.15 : 0.55, blend);
     localLight.current.intensity = THREE.MathUtils.lerp(localLight.current.intensity, active ? 0.15 : 2.2, blend);
-    casing.current.color.lerp(active ? focusedColor : roomColor, blend);
+    baseColor.lerp(active ? focusedColor : roomColor, blend);
+    // Beside the bright CRT, a mint tint stays visible where extra emission would wash out.
+    casing.current.color.copy(baseColor).lerp(hintColor, casingHint.current * 0.9);
   });
 
   return (
@@ -627,7 +685,7 @@ function Computer({ active, hovered, onClick, onPointerMove, onPointerOut, onPoi
     >
       <mesh castShadow position={[0, 0.2, 0]}>
         <boxGeometry args={[0.88, 0.6, 0.16]} />
-        <meshStandardMaterial ref={casing} color="#c7bda7" map={plasticTexture} roughness={0.8} flatShading />
+        <meshStandardMaterial name="room-accent" ref={casing} color="#c7bda7" map={plasticTexture} roughness={0.8} flatShading />
       </mesh>
       <mesh castShadow position={[0, 0.2, -0.2]}>
         <boxGeometry args={[0.8, 0.57, 0.32]} />
@@ -672,7 +730,7 @@ function Computer({ active, hovered, onClick, onPointerMove, onPointerOut, onPoi
         <mesh position={[0, 0.052, -0.015]}><boxGeometry args={[0.025, 0.01, 0.04]} /><primitive object={darkMaterial} attach="material" /></mesh>
       </group>
       <LabelPlane text="RETRO PC" color="#46594d" width={0.25} height={0.045} position={[0.1, -0.065, 0.083]} />
-      <StatusLight active={active || hovered} position={[0.41, 0.5, 0.12]} />
+      <StatusLight active={active || hovered} signalRef={casingHint} position={[0.39, 0.45, 0.09]} />
     </group>
   );
 }
@@ -684,7 +742,6 @@ function Whiteboard({ activeSection, hoveredSection, onHoverSection, onMovePoint
   return (
     <group
       position={[-2.6, 1.78, -3.65]}
-      scale={isHovered ? 1.035 : 1}
       onClick={(event) => {
         event.stopPropagation();
         onSelectSection("skills");
@@ -698,10 +755,10 @@ function Whiteboard({ activeSection, hoveredSection, onHoverSection, onMovePoint
     >
       <mesh castShadow position={[0, 0, 0.068]}>
         <boxGeometry args={[1.62, 1.02, 0.02]} />
-        <meshStandardMaterial color={isActive || isHovered ? "#d8dfd4" : "#b7c5bc"} roughness={0.9} flatShading />
+        <meshStandardMaterial name="room-accent" color={isActive ? "#d8dfd4" : "#b7c5bc"} roughness={0.9} flatShading />
       </mesh>
-      <mesh position={[0, 0, -0.012]}>
-        <boxGeometry args={[1.76, 1.14, 0.055]} />
+      <mesh castShadow receiveShadow position={[0, 0, 0.009]}>
+        <boxGeometry args={[1.76, 1.14, 0.098]} />
         <meshStandardMaterial color="#24272c" roughness={0.9} flatShading />
       </mesh>
       <mesh position={[0, -0.52, 0.08]}>
@@ -744,7 +801,7 @@ function Whiteboard({ activeSection, hoveredSection, onHoverSection, onMovePoint
         <boxGeometry args={[0.28, 0.2, 0.035]} />
         <meshStandardMaterial color="#8f6d5d" roughness={0.8} flatShading />
       </mesh>
-      <StatusLight active={isActive || isHovered} position={[0.64, 0.4, 0.1]} />
+      <StatusLight active={isActive || isHovered} position={[0.65, 0.4, 0.1]} />
     </group>
   );
 }
@@ -782,7 +839,7 @@ function EducationDistrict({
   return (
     <group
       position={[1.55, 2.08, -3.62]}
-      scale={isHovered ? 0.92 : 0.9}
+      scale={0.9}
       onClick={(event) => {
         event.stopPropagation();
         onSelectSection("education");
@@ -797,7 +854,8 @@ function EducationDistrict({
       <mesh castShadow receiveShadow position={[0, 0, -0.03]}>
         <boxGeometry args={[1.55, 1.02, 0.08]} />
         <meshStandardMaterial
-          color={isActive || isHovered ? "#324353" : "#252b35"}
+          name="room-accent"
+          color={isActive ? "#324353" : "#252b35"}
           roughness={0.9}
           flatShading
         />
@@ -808,9 +866,9 @@ function EducationDistrict({
         <meshStandardMaterial color="#2d2522" roughness={0.95} flatShading />
       </mesh>
 
-      <UniversityFacade active={isActive || isHovered} />
+      <UniversityFacade active={isActive} />
 
-      <StatusLight active={isActive || isHovered} position={[0.58, 0.36, 0.1]} />
+      <StatusLight active={isActive || isHovered} position={[0.57, 0.42, 0.30]} />
     </group>
   );
 }
@@ -824,10 +882,10 @@ function UniversityFacade({ active }) {
       </mesh>
       <mesh castShadow position={[0, 0.22, -0.01]}>
         <boxGeometry args={[1.1, 0.38, 0.14]} />
-        <meshStandardMaterial color={active ? "#68747c" : "#465159"} roughness={0.85} flatShading />
+        <meshStandardMaterial name="room-accent" color={active ? "#68747c" : "#465159"} roughness={0.85} flatShading />
       </mesh>
-      <mesh castShadow position={[0, -0.44, 0.01]}>
-        <boxGeometry args={[1.22, 0.07, 0.18]} />
+      <mesh castShadow receiveShadow position={[0, -0.44, 0.13]}>
+        <boxGeometry args={[1.46, 0.07, 0.4]} />
         <meshStandardMaterial color="#6f7d86" roughness={0.9} flatShading />
       </mesh>
       <mesh castShadow position={[0, -0.12, 0.1]}>
@@ -858,14 +916,14 @@ function UniversityFacade({ active }) {
         <boxGeometry args={[0.16, 0.18, 0.035]} />
         <meshStandardMaterial color="#6aa6d6" emissive="#163650" emissiveIntensity={active ? 0.2 : 0.08} flatShading />
       </mesh>
-      <mesh position={[0, -0.55, 0.08]} rotation={[0, 0, 0]}>
+      <mesh position={[0, -0.44, 0.34]}>
         <boxGeometry args={[0.46, 0.04, 0.04]} />
         <meshStandardMaterial color="#3f80b6" roughness={0.8} flatShading />
       </mesh>
       {[-0.52, 0.52].map((x) => (
         <mesh key={`column-${x}`} castShadow position={[x, 0, 0.13]}>
           <boxGeometry args={[0.12, 0.85, 0.15]} />
-          <meshStandardMaterial color="#d0d3cd" roughness={0.86} flatShading />
+          <meshStandardMaterial name="room-accent" color="#d0d3cd" roughness={0.86} flatShading />
         </mesh>
       ))}
       <mesh castShadow position={[0, 0.46, 0.11]}>
@@ -891,13 +949,16 @@ function UniversityFacade({ active }) {
         <boxGeometry args={[0.014, 0.34, 0.015]} />
         <meshStandardMaterial color="#a4b4b9" roughness={0.8} />
       </mesh>
+      <mesh castShadow position={[0.49, -0.213, 0.29]} rotation={[0, 0, -0.825]}>
+        <boxGeometry args={[0.60, 0.055, 0.13]} /><meshStandardMaterial color="#53605d" roughness={0.87} />
+      </mesh>
       {Array.from({ length: 7 }, (_, i) => (
         <mesh key={`step-${i}`} castShadow position={[0.31 + i * 0.06, 0.02 - i * 0.065, 0.3]}>
           <boxGeometry args={[0.095, 0.025, 0.17]} />
           <meshStandardMaterial color="#a2acaa" roughness={0.85} flatShading />
         </mesh>
       ))}
-      <mesh castShadow position={[0.49, -0.035, 0.39]} rotation={[0, 0, -0.82]}>
+      <mesh castShadow position={[0.49, -0.035, 0.38]} rotation={[0, 0, -0.825]}>
         <boxGeometry args={[0.56, 0.018, 0.018]} />
         <primitive object={darkMaterial} attach="material" />
       </mesh>
@@ -960,18 +1021,18 @@ function Phone({ activeSection, hoveredSection, onHoverSection, onMovePointer, o
     onPointerOver={event => { event.stopPropagation(); onHoverSection("contact", event); }}>
     <mesh castShadow receiveShadow position={[0, 0.065, 0]}>
       <boxGeometry args={[0.68, 0.13, 0.48]} />
-      <meshStandardMaterial color={isActive || isHovered ? "#a6b5b6" : "#8b9c9e"} map={plasticTexture} roughness={0.78} flatShading />
+      <meshStandardMaterial name="room-accent" color={isActive ? "#a6b5b6" : "#8b9c9e"} map={plasticTexture} roughness={0.78} flatShading />
     </mesh>
     <mesh receiveShadow position={[0, 0.139, 0.025]}>
       <boxGeometry args={[0.56, 0.018, 0.36]} /><meshStandardMaterial color="#263330" map={plasticTexture} roughness={0.87} />
     </mesh>
     {[-0.26, 0.26].map(x => <group key={x}>
       <mesh castShadow position={[x, 0.18, -0.13]}><boxGeometry args={[0.11, 0.1, 0.14]} /><meshStandardMaterial color="#657975" roughness={0.8} /></mesh>
-      <mesh castShadow position={[x, 0.255, -0.13]}><boxGeometry args={[0.17, 0.09, 0.19]} /><meshStandardMaterial color="#303b40" map={plasticTexture} roughness={0.7} /></mesh>
+      <mesh castShadow position={[x, 0.255, -0.13]}><boxGeometry args={[0.17, 0.09, 0.19]} /><meshStandardMaterial name="room-accent" color="#303b40" map={plasticTexture} roughness={0.7} /></mesh>
       {[-0.03, 0, 0.03].map(z => <mesh key={z} position={[x, 0.301, -0.13 + z]}><boxGeometry args={[0.075, 0.002, 0.009]} /><primitive object={darkMaterial} attach="material" /></mesh>)}
     </group>)}
     <mesh castShadow position={[0, 0.2775, -0.13]}>
-      <boxGeometry args={[0.44, 0.065, 0.11]} /><meshStandardMaterial color="#303b40" map={plasticTexture} roughness={0.7} />
+      <boxGeometry args={[0.44, 0.065, 0.11]} /><meshStandardMaterial name="room-accent" color="#303b40" map={plasticTexture} roughness={0.7} />
     </mesh>
     {phoneKeys.map(({ digit, x, z }, index) => <group key={digit} ref={node => { keys.current[index] = node; }} position={[x, phoneKeySize.centerY, z]}>
       <mesh castShadow receiveShadow>
@@ -983,7 +1044,7 @@ function Phone({ activeSection, hoveredSection, onHoverSection, onMovePointer, o
     <mesh castShadow position={[0.235, 0.151, 0.16]}><boxGeometry args={[0.04, 0.006, 0.035]} /><meshStandardMaterial color="#9bc7a5" emissive="#548a63" emissiveIntensity={0.2} /></mesh>
     <mesh><tubeGeometry args={[cord, 24, 0.009, 5, false]} /><meshStandardMaterial color="#202426" roughness={0.92} /></mesh>
     <LabelPlane text="CONTACTO" width={0.34} height={0.06} position={[0, 0.055, 0.241]} color="#182c31" />
-    <StatusLight active={isActive || isHovered} position={[0.25, 0.165, 0.2]} />
+    <StatusLight active={isActive || isHovered} position={[0.235, 0.161, 0.16]} />
   </group>;
 }
 
@@ -1008,11 +1069,11 @@ function Folder({ activeSection, hoveredSection, onHoverSection, onMovePointer, 
     >
       <mesh castShadow receiveShadow position={[0, 0, 0]}>
         <boxGeometry args={[deskItems.folder.width, 0.036, 0.56]} />
-        <meshStandardMaterial color={isActive || isHovered ? "#ffce63" : "#c88c3d"} roughness={0.95} flatShading />
+        <meshStandardMaterial name="folder-stock" color={isActive ? "#ffce63" : "#c88c3d"} roughness={0.95} flatShading />
       </mesh>
       <mesh position={[-0.24, 0, -0.31]}>
         <boxGeometry args={[0.26, 0.036, 0.13]} />
-        <meshStandardMaterial color={isActive || isHovered ? "#ffdd7d" : "#d99b49"} roughness={0.95} flatShading />
+        <meshStandardMaterial name="folder-stock" color={isActive ? "#ffdd7d" : "#d99b49"} roughness={0.95} flatShading />
       </mesh>
       <mesh position={[0.015, 0.027, 0.01]} rotation={[0, -0.025, 0]}>
         <boxGeometry args={[0.64, 0.016, 0.48]} />
@@ -1024,7 +1085,7 @@ function Folder({ activeSection, hoveredSection, onHoverSection, onMovePointer, 
       </mesh>
       <mesh position={[0, 0.06, 0.19]}>
         <boxGeometry args={[deskItems.folder.width, 0.024, 0.18]} />
-        <meshStandardMaterial color="#c88c3d" roughness={0.88} flatShading />
+        <meshStandardMaterial name="folder-stock" color="#c88c3d" roughness={0.88} flatShading />
       </mesh>
       <mesh position={[0, 0.035, 0.27]}>
         <boxGeometry args={[deskItems.folder.width, 0.034, 0.02]} />
@@ -1054,7 +1115,7 @@ function Folder({ activeSection, hoveredSection, onHoverSection, onMovePointer, 
         rotation={[-Math.PI / 2, 0, 0]}
       />
       <LabelPlane text="CURRÍCULUM" color="#34413c" width={0.42} height={0.09} position={[0.03, 0.052, -0.16]} rotation={[-Math.PI / 2, 0, 0]} />
-      <StatusLight active={isActive || isHovered} position={[0.32, 0.075, 0.2]} />
+      <StatusLight active={isActive || isHovered} accentMaterial="folder-stock" position={[0.32, 0.076, 0.2]} />
     </group>
   );
 }
@@ -1065,9 +1126,9 @@ function ProfileCard({ activeSection, hoveredSection, onHoverSection, onMovePoin
 
   return (
     <group
-      position={[-3.66, 2.32, -2.72]}
+      position={[-3.708, 2.32, -2.72]}
       rotation={[0, Math.PI / 2, 0]}
-      scale={isHovered ? 0.82 : 0.8}
+      scale={0.8}
       onClick={(event) => {
         event.stopPropagation();
         onSelectSection("about");
@@ -1081,11 +1142,11 @@ function ProfileCard({ activeSection, hoveredSection, onHoverSection, onMovePoin
     >
       <mesh castShadow>
         <boxGeometry args={[0.86, 1.05, 0.08]} />
-        <meshStandardMaterial color={isActive || isHovered ? "#344750" : "#222b32"} roughness={0.86} flatShading />
+        <meshStandardMaterial name="room-accent" color={isActive ? "#344750" : "#222b32"} roughness={0.86} flatShading />
       </mesh>
       <mesh position={[0, 0, 0.055]}>
         <boxGeometry args={[0.74, 0.9, 0.04]} />
-        <meshStandardMaterial color="#c7bda7" map={paperTexture} roughness={0.92} flatShading />
+        <meshStandardMaterial name="room-accent" color="#c7bda7" map={paperTexture} roughness={0.92} flatShading />
       </mesh>
       <mesh position={[0, 0.18, 0.085]}>
         <boxGeometry args={[0.32, 0.32, 0.035]} />
@@ -1120,7 +1181,7 @@ function ProfileCard({ activeSection, hoveredSection, onHoverSection, onMovePoin
         <boxGeometry args={[0.28, 0.04, 0.03]} />
         <meshStandardMaterial color="#7aa071" roughness={0.85} flatShading />
       </mesh>
-      <StatusLight active={isActive || isHovered} position={[0.34, 0.38, 0.1]} />
+      <StatusLight active={isActive || isHovered} position={[0.32, 0.38, 0.083]} />
     </group>
   );
 }
@@ -1140,11 +1201,11 @@ function Door({ hovered, onHoverSection, onMovePointer, onSelectSection, onUnhov
       </mesh>
       <mesh castShadow>
         <boxGeometry args={[0.95, 2.05, 0.12]} />
-        <primitive object={woodMaterial} attach="material" />
+        <meshStandardMaterial name="room-accent" color={woodMaterial.color} map={woodMaterial.map} roughness={0.9} />
       </mesh>
       <mesh position={[0, 0.28, 0.07]}>
         <boxGeometry args={[0.52, 0.72, 0.035]} />
-        <meshStandardMaterial color="#263a40" roughness={0.42} metalness={0.1} flatShading />
+        <meshStandardMaterial name="room-accent" color="#263a40" roughness={0.42} metalness={0.1} flatShading />
       </mesh>
       <mesh castShadow position={[0.3, -0.04, 0.095]}>
         <boxGeometry args={[0.08, 0.16, 0.045]} />
@@ -1154,7 +1215,7 @@ function Door({ hovered, onHoverSection, onMovePointer, onSelectSection, onUnhov
         <boxGeometry args={[0.2, 0.055, 0.04]} />
         <meshStandardMaterial color="#a87434" roughness={0.75} metalness={0.12} flatShading />
       </mesh>
-      <StatusLight active={hovered} position={[0.25, 1.29, 0.08]} strength={0.07} />
+      <StatusLight active={hovered} position={[0.25, 1.29, 0.06]} />
     </group>
   );
 }
@@ -1193,7 +1254,7 @@ function SeatedPerson() {
 
 function ChairAndPerson() {
   return (
-    <group position={[0, 0.08, -1.28]}>
+    <group position={[0, 0.10, -1.28]}>
       <mesh castShadow receiveShadow position={[0, 0.34, 0.03]}>
         <boxGeometry args={[0.78, 0.15, 0.68]} />
         <meshStandardMaterial color="#3a2f2c" roughness={0.95} flatShading />
@@ -1267,96 +1328,97 @@ function LegPair() {
   );
 }
 
-function StatusLight({ active, position, strength = 0.23 }) {
-  const hint = useRef();
+function StatusLight({ active, position, accentMaterial = "room-accent", signalRef }) {
+  const anchor = useRef(null);
   const proximity = useContext(ProximityContext);
-  const nearby = useRef(0);
-  const materials = useRef([]);
-  const center = useMemo(() => new THREE.Vector3(), []);
-  const projected = useMemo(() => new THREE.Vector3(), []);
-  const tint = useMemo(() => new THREE.Color("#87dba3"), []);
-  const marker = useRef();
-  const halo = useRef();
+  const samplePulse = useHintPulse();
+  const indicator = useRef(null);
+  const lamp = useRef(null);
+  const ring = useRef(null);
+  const rim = useRef(null);
   const orientation = useMemo(() => new THREE.Quaternion(), []);
-  const reducedMotion = useMemo(() => matchMedia("(prefers-reduced-motion: reduce)").matches, []);
+  const corners = useRef([]);
+  const surfaces = useRef([]);
+  const reducedMotion = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)"), []);
+  const point = useMemo(() => new THREE.Vector3(), []);
 
   useEffect(() => {
-    const object = hint.current.parent;
-    object.updateWorldMatrix(true, true);
-    new THREE.Box3().setFromObject(object).getCenter(center);
-    object.worldToLocal(center);
-    const entries = [];
-    object.traverse((mesh) => {
-      if (!mesh.isMesh || mesh === marker.current || !mesh.material?.isMeshStandardMaterial) return;
-      const original = mesh.material;
-      const isolated = original.clone();
-      mesh.material = isolated;
-      entries.push({ mesh, original, isolated });
+    const group = anchor.current.parent;
+    group.updateWorldMatrix(true, true);
+    const bounds = new THREE.Box3();
+    const inverse = group.matrixWorld.clone().invert();
+    const accents = new Map();
+    group.traverse(mesh => {
+      const material = mesh.material;
+      if (!mesh.isMesh || material?.name !== accentMaterial) return;
+      // These materials belong to this prop; the room, display and keypad keep their own lighting.
+      const tint = material.color.clone().lerp(new THREE.Color(accentMaterial === "folder-stock" ? "#ffe0a1" : "#d2ebd3"), 0.55);
+      // Pale surfaces need a bigger change in emission to read under the room lights.
+      const { r, g, b } = material.color;
+      const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      const contrast = THREE.MathUtils.smoothstep(luminance, 0.16, 0.65);
+      const strength = signalRef ? 0 : (accentMaterial === "folder-stock" ? 0.54 : 0.32) * (1 + contrast);
+      accents.set(material, { material, base: material.emissive.clone(), tint, strength });
+      mesh.geometry.computeBoundingBox();
+      bounds.union(mesh.geometry.boundingBox.clone().applyMatrix4(inverse.clone().multiply(mesh.matrixWorld)));
     });
-    materials.current = entries;
-    return () => {
-      entries.forEach(({ mesh, original, isolated }) => {
-        if (mesh.material === isolated) mesh.material = original;
-        isolated.dispose();
-      });
-      materials.current = [];
-    };
-  }, [center]);
-
-  useFrame(({ clock, camera, gl }, delta) => {
-    if (!marker.current) return;
-
-    const cursor = proximity?.current;
-    hint.current.visible = Boolean(cursor?.enabled);
-    let target = 0;
-    if (cursor?.enabled && cursor.visible) {
-      projected.copy(center);
-      hint.current.parent.localToWorld(projected);
-      projected.project(camera);
-      const rect = gl.domElement.getBoundingClientRect();
-      if (projected.z >= -1 && projected.z <= 1) {
-        const x = rect.left + (projected.x + 1) * rect.width / 2;
-        const y = rect.top + (1 - projected.y) * rect.height / 2;
-        const distance = Math.hypot(cursor.x - x, cursor.y - y);
-        target = 1 - THREE.MathUtils.smoothstep(distance, 35, Math.min(175, rect.width * 0.3));
+    surfaces.current = Array.from(accents.values());
+    corners.current = [];
+    if (!bounds.isEmpty()) {
+      for (const x of [bounds.min.x, bounds.max.x]) for (const y of [bounds.min.y, bounds.max.y]) {
+        for (const z of [bounds.min.z, bounds.max.z]) corners.current.push(new THREE.Vector3(x, y, z));
       }
     }
-    nearby.current = THREE.MathUtils.damp(nearby.current, target, 9, Math.min(delta, 0.05));
-    materials.current.forEach(({ original, isolated }) => {
-      isolated.color.copy(original.color);
-      isolated.emissive.lerpColors(original.emissive, tint, nearby.current * strength);
-      isolated.emissiveIntensity = original.emissiveIntensity;
-    });
+    return () => {
+      for (const { material, base } of accents.values()) material.emissive.copy(base);
+      surfaces.current = [];
+    };
+  }, [accentMaterial, signalRef]);
 
-    const pulse = reducedMotion ? 0.5 : (Math.sin(clock.elapsedTime * 2) + 1) / 2;
-    if (halo.current) {
-      halo.current.parent.getWorldQuaternion(orientation);
-      halo.current.quaternion.copy(orientation.invert()).multiply(camera.quaternion);
-      halo.current.scale.setScalar(1 + pulse * 0.08 + nearby.current * 0.18);
-      halo.current.material.opacity = active ? 0.7 : 0.18 + nearby.current * 0.48;
+  useFrame(({ camera, size }, delta) => {
+    const cursor = proximity.current;
+    let weight = 0;
+    if (cursor.enabled && cursor.visible) {
+      let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+      for (const corner of corners.current) {
+        point.copy(corner).applyMatrix4(anchor.current.parent.matrixWorld).project(camera);
+        if (Math.abs(point.z) > 1) continue;
+        const x = size.left + (point.x + 1) * size.width / 2;
+        const y = size.top + (1 - point.y) * size.height / 2;
+        left = Math.min(left, x); right = Math.max(right, x);
+        top = Math.min(top, y); bottom = Math.max(bottom, y);
+      }
+      const gap = Math.hypot(Math.max(0, left - cursor.x, cursor.x - right), Math.max(0, top - cursor.y, cursor.y - bottom));
+      weight = active ? 1 : cursor.overObject ? 0 : 1 - THREE.MathUtils.smoothstep(gap, 12, Math.min(48, size.width * 0.10));
     }
-    const scale = active ? 0.96 + pulse * 0.18 : 0.68 + pulse * 0.1;
-    marker.current.scale.setScalar(scale);
-    marker.current.material.emissiveIntensity = active ? 0.72 + pulse * 0.28 : 0.28 + nearby.current * 0.5;
+    const signal = samplePulse(weight, cursor, delta);
+    const light = signal * (reducedMotion.matches ? 0.55 : 1);
+    if (signalRef) signalRef.current = light;
+    for (const { material, base, tint, strength } of surfaces.current) {
+      material.emissive.lerpColors(base, tint, light * strength);
+    }
+    indicator.current.visible = signal > 0;
+    if (!indicator.current.visible) return;
+    anchor.current.getWorldQuaternion(orientation);
+    indicator.current.quaternion.copy(orientation.invert()).multiply(camera.quaternion);
+    lamp.current.opacity = signal * 0.86;
+    ring.current.opacity = signal * 0.55;
+    rim.current.opacity = signal * 0.68;
   });
-
-  return (
-    <group ref={hint} name="interaction-hint" position={position}>
-    <mesh ref={halo} raycast={() => null}>
-      <ringGeometry args={[0.075, 0.084, 24]} />
-      <meshBasicMaterial color={active ? "#ffce63" : "#9cecb6"} transparent opacity={0.3} depthWrite={false} side={THREE.DoubleSide} />
-    </mesh>
-    <mesh ref={marker}>
-      <sphereGeometry args={[0.048, 8, 8]} />
-      <meshStandardMaterial
-        color={active ? "#ffce63" : "#63f28a"}
-        emissive={active ? "#6a3f12" : "#174b27"}
-        emissiveIntensity={active ? 0.82 : 0.34}
-        opacity={active ? 1 : 0.94}
-        transparent
-        flatShading
-      />
-    </mesh>
+  return <group ref={anchor} position={position}>
+    <group ref={indicator} name="interaction-hint" visible={false}>
+      <mesh raycast={() => null}>
+        <sphereGeometry args={[0.035, 8, 6]} />
+        <meshBasicMaterial ref={lamp} color="#97d5a7" transparent depthWrite={false} />
+      </mesh>
+      <mesh raycast={() => null}>
+        <ringGeometry args={[0.048, 0.065, 20]} />
+        <meshBasicMaterial ref={ring} color="#c4e9cc" transparent depthWrite={false} />
+      </mesh>
+      <mesh raycast={() => null}>
+        <ringGeometry args={[0.065, 0.076, 20]} />
+        <meshBasicMaterial ref={rim} color="#203229" transparent depthWrite={false} />
+      </mesh>
     </group>
-  );
+  </group>;
 }
