@@ -1,7 +1,10 @@
+import { useLanguage } from "../i18n/Language.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import { CursorCompanion } from "./CursorCompanion.jsx";
+import { RetroVideo } from "./RetroVideo.jsx";
 
 export function ProjectComputer({ projects, surfaceRef, onClose }) {
+  const { t, language } = useLanguage();
   const dialog = useRef(null);
   const [selected, setSelected] = useState(null);
   const [search, setSearch] = useState("");
@@ -9,7 +12,7 @@ export function ProjectComputer({ projects, surfaceRef, onClose }) {
   const exitTimer = useRef(null);
   const opener = useRef(null);
   const backButton = useRef(null);
-  const visibleProjects = projects.filter(project => project.title.toLocaleLowerCase("es").includes(search.trim().toLocaleLowerCase("es")));
+  const visibleProjects = projects.filter(project => project.title.toLocaleLowerCase(language).includes(search.trim().toLocaleLowerCase(language)));
 
   useEffect(() => {
     const element = dialog.current;
@@ -37,22 +40,19 @@ export function ProjectComputer({ projects, surfaceRef, onClose }) {
       onCancel={event => { event.preventDefault(); if (closing) return; if (selected) back(); else leaveComputer(); }}>
       <header className="computer-titlebar">
         <span className="desktop-drive" aria-hidden="true" />
-        <h2 id="computer-title">Mis proyectos</h2>
-        <button type="button" className="computer-exit" data-sfx="none" onClick={leaveComputer} aria-label="Volver a la habitación" title="Volver a la habitación">×</button>
+        <h2 id="computer-title">{t("Mis proyectos")}</h2>
+        <button type="button" className="computer-exit" data-sfx="none" onClick={leaveComputer} aria-label={t("Volver a la habitación")} title={t("Volver a la habitación")}>×</button>
       </header>
-      <nav className="computer-address" aria-label="Ubicación actual">
-        <button type="button" ref={backButton} disabled={!selected} onClick={back} data-sfx="previous" aria-label="Volver a las carpetas" title="Volver a las carpetas">←</button>
-        <span>Mi PC / Proyectos{selected ? ` / ${selected.title}` : ""}</span>
+      <nav className="computer-address" aria-label={t("Ubicación actual")}>
+        <button type="button" ref={backButton} disabled={!selected} onClick={back} data-sfx="previous" aria-label={t("Volver a las carpetas")} title={t("Volver a las carpetas")}>←</button>
+        <span>{t("Mi PC / Proyectos")}{selected ? ` / ${selected.title}` : ""}</span>
       </nav>
       {selected ? (
         <article className="computer-file" key={selected.title} aria-label={selected.title}>
           <div className="computer-media">
             {selected.video ? (
-              <video controls playsInline muted preload="metadata" poster={selected.image} aria-label={`Video de ${selected.title}`}>
-                <source src={selected.video} type="video/mp4" />
-                Tu navegador no puede reproducir este video.
-              </video>
-            ) : selected.image ? <img src={selected.image} alt={`Captura de ${selected.title}`} /> : (
+              <RetroVideo project={selected} />
+            ) : selected.image ? <img src={selected.image} alt={t("Captura de {project}", { project: selected.title })} /> : (
               <div className="computer-file-cover"><span className="desktop-folder" aria-hidden="true" /><strong>{selected.title}</strong></div>
             )}
           </div>
@@ -60,7 +60,7 @@ export function ProjectComputer({ projects, surfaceRef, onClose }) {
             <p className="computer-file-status">{selected.status}</p>
             <h3>{selected.title}</h3>
             <p>{selected.description}</p>
-            <ul className="computer-tech" aria-label="Tecnologías">{selected.tech.map(tech => <li key={tech}>{tech}</li>)}</ul>
+            <ul className="computer-tech" aria-label={t("Tecnologías")}>{selected.tech.map(tech => <li key={tech}>{tech}</li>)}</ul>
             <div className="project-actions">
               {selected.actions.map(action => action.href ? (
                 <a href={action.href} key={action.label} rel="noreferrer" target="_blank">
@@ -72,8 +72,8 @@ export function ProjectComputer({ projects, surfaceRef, onClose }) {
           </div>
         </article>
       ) : (
-        <section className="computer-explorer" aria-label="Carpetas de proyectos">
-          <label className="computer-search"><span>Buscar proyecto</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Nombre del proyecto" /></label>
+        <section className="computer-explorer" aria-label={t("Carpetas de proyectos")}>
+          <label className="computer-search"><span>{t("Buscar proyecto")}</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder={t("Nombre del proyecto")} /></label>
           <div className="computer-folders">
             {visibleProjects.map(project => <button className="computer-folder" key={project.title} type="button" data-sfx="open" data-project={project.title}
               onClick={() => { opener.current = project.title; setSelected(project); }}>
@@ -81,13 +81,13 @@ export function ProjectComputer({ projects, surfaceRef, onClose }) {
               <strong>{project.title}</strong>
               <small>{project.status}</small>
             </button>)}
-            {!visibleProjects.length && <p className="computer-empty">No se encontraron proyectos con ese nombre.</p>}
+            {!visibleProjects.length && <p className="computer-empty">{t("No se encontraron proyectos con ese nombre.")}</p>}
           </div>
         </section>
       )}
       <footer className="computer-statusbar">
-        <span>{selected ? selected.title : `${visibleProjects.length} carpetas`}</span>
-        <button type="button" data-sfx="none" onClick={leaveComputer}>↩ Volver a la habitación</button>
+        <span>{selected ? selected.title : visibleProjects.length === 1 ? t("1 carpeta") : t("{count} carpetas", { count: visibleProjects.length })}</span>
+        <button type="button" data-sfx="none" onClick={leaveComputer}>↩ {t("Volver a la habitación")}</button>
       </footer>
       <CursorCompanion />
     </dialog>

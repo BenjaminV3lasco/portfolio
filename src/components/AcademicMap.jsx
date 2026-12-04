@@ -15,7 +15,7 @@ export function AcademicMap({ onClose, onSound }) {
   const dialog = useRef(null);
   const returnFocus = useRef(document.activeElement);
   const [selected, setSelected] = useState("1");
-  const [yearView, setYearView] = useState(1);
+  const [view, setView] = useState("year");
   const [query, setQuery] = useState("");
   const course = courses.find((item) => item.id === selected);
   const titleEarned = courses.filter((item) => item.year <= 3).every((item) => item.status === "approved");
@@ -35,7 +35,7 @@ export function AcademicMap({ onClose, onSound }) {
   }, [courses, t]);
 
   function select(id) {
-    setYearView(null);
+    setView("route");
     setSelected(id);
     setQuery("");
   }
@@ -53,13 +53,14 @@ export function AcademicMap({ onClose, onSound }) {
         <span className="degree-milestone">{titleEarned ? "✓" : "○"} {t("Analista Universitario en Sistemas")}</span>
       </div>
       <div className="academic-toolbar">
-        <RetroSelect label={t("Ir al año")} value={yearView ?? course.year} onChange={(value) => { setSelected(courses.find((item) => item.year === Number(value)).id); setYearView(Number(value)); setQuery(""); }} options={["Primero", "Segundo", "Tercero", "Cuarto", "Quinto"].map((label, index) => ({ value: String(index + 1), label: t(label) }))} />
+        <RetroSelect label={t("Ir al año")} value={course.year} onChange={(value) => { setSelected(courses.find((item) => item.year === Number(value)).id); setView("year"); setQuery(""); }} options={["Primero", "Segundo", "Tercero", "Cuarto", "Quinto"].map((label, index) => ({ value: String(index + 1), label: t(label) }))} />
         <label className="academic-search">{t("Materia")}<input type="search" placeholder={t("Buscar materia o código")} value={query} onChange={(event) => setQuery(event.target.value)} /></label>
       </div>
       {query.trim() && <div className="academic-results" aria-label={t("Resultados de materias")}>{matches.length ? matches.map((item) => <button type="button" key={item.id} data-sfx="tab" onClick={() => select(item.id)}>{item.code} · {item.title}</button>) : <p>{t("No hay materias que coincidan.")}</p>}</div>}
       <div className="academic-layout">
         <div className="academic-chart">
-          <ConnectionMap academic yearView={yearView} onExplore={() => setYearView(null)} nodes={nodes} edges={edges} selected={selected} onSelect={select} label={t("Árbol de materias y correlativas")} />
+          <ConnectionMap academic academicView={view} onAcademicView={setView} yearView={view === "year" ? course.year : null}
+            nodes={nodes} edges={edges} selected={selected} onSelect={select} label={t("Árbol de materias y correlativas")} />
         </div>
         <aside className="academic-inspector" aria-label={t("Detalle de la materia")} aria-live="polite">
           <p className={`academic-status ${course.status}`}>{t(academicStatuses[course.status])} · {course.code}</p>
