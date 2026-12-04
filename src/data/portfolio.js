@@ -1,3 +1,5 @@
+import { approvedCount, courses, degreeProgress } from "./academic.js";
+
 export const menuItems = [
   { id: "start", label: "INICIAR" },
   { id: "classic", label: "MODO CLÁSICO" },
@@ -192,9 +194,10 @@ export const sections = {
     lines: [],
     facts: [
       { label: "Universidad", value: "Universidad Nacional de Villa Mercedes", detail: "UNViMe" },
-      { label: "Carrera", value: "Ingeniería en Sistemas de Información" },
+      { label: "Carrera", value: "Ingeniería en Sistemas de Información", action: "courses" },
       { label: "Formación alcanzada", value: "Analista Universitario en Sistemas" },
       { label: "Estado académico", value: "Etapa final: tesis y entrega final de PPS pendientes" },
+      { label: "Avance de carrera", value: degreeProgress, detail: `${approvedCount} de ${courses.length} materias aprobadas` },
       { label: "Tesis en curso", value: "Modelo Predictivo de Deserción Estudiantil" },
       { label: "Tecnologías de tesis", value: "Python, Machine Learning y Random Forest" },
       { label: "Enfoque", value: "Desarrollo web, sistemas de información y software" },

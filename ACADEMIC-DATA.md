@@ -6,11 +6,11 @@ El mapa es una representación del plan, no un sistema oficial de inscripción.
 
 - Resolución Rectoral 51/2018: tablas de correlatividades de las páginas 17 a 20. Se mantienen separadas las regulares para cursar, aprobadas para cursar y aprobadas para rendir.
 - Plan de estudios SIU, 672/2017 v3, emitido el 11/11/2026: año, cuatrimestre, opciones y estados de cursada.
-- Historia académica del 11/11/2026: 42 materias aprobadas por examen o promoción. No se publican calificaciones, promedios, legajo ni los PDF personales.
+- La captura de avance muestra 40 aprobadas. El portfolio incorpora además las dos optativas y Bioinformática, confirmadas por su titular: 43 de 45 (95,56 %). No se publican calificaciones, promedios, legajo ni los PDF personales.
 
 ## Criterios
 
-- Bioinformática: regularizada. El origen del registro es Regularidad; no corresponde mostrarla como final aprobado.
+- Bioinformática: aprobación confirmada por el titular el 04/12/2026, todavía no reflejada en la captura.
 - PPS y Proyecto Final: en curso según el plan. La finalización laboral de la PPS no equivale a su aprobación académica.
 - Análisis Estático de Programas y Sistemas de Costos y Presupuestos: aprobadas y confirmadas por el usuario como sus dos optativas el 12/11/2026. Se muestran las materias reales con sus correlativas, sin duplicarlas con espacios genéricos Optativa I/II ni atribuir un orden administrativo no confirmado.
 - Las optativas no cursadas se excluyen del portfolio por pedido del usuario. El conjunto publicado contiene 45 materias, incluidas las dos optativas aprobadas, sin duplicar los espacios genéricos.

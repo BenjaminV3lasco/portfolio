@@ -4,9 +4,9 @@ import { courses } from "./src/data/academic.js";
 const ids = new Set(courses.map((course) => course.id));
 assert.equal(ids.size, 45);
 assert.equal(courses.length, 45);
-const verifiedApprovals = [...Array.from({ length: 39 }, (_, index) => String(index + 1)), "45", "148", "157"];
+const verifiedApprovals = [...Array.from({ length: 39 }, (_, index) => String(index + 1)), "42", "45", "148", "157"];
 assert.deepEqual(courses.filter((course) => course.status === "approved").map((course) => course.id).sort(), verifiedApprovals.sort());
-assert.equal(courses.find((course) => course.id === "42").status, "regular");
+assert.equal(courses.find((course) => course.id === "42").status, "approved");
 assert.equal(courses.filter((course) => course.status === "ongoing").length, 2);
 assert(!ids.has("40") && !ids.has("41"), "No duplicar las optativas aprobadas con espacios vacíos");
 assert.deepEqual(courses.find((course) => course.id === "148").regular, ["34"]);
@@ -29,4 +29,4 @@ function checkChain(id, ancestors = new Set()) {
   }
 }
 courses.forEach((course) => checkChain(course.id));
-console.log("Datos académicos OK: 45 materias, 42 aprobaciones incluyendo las dos optativas, sin referencias inválidas ni ciclos.");
+console.log("Datos académicos OK: 43 de 45 aprobadas, incluidas Bioinformática y las dos optativas.");
