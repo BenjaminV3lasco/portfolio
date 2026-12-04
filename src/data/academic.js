@@ -49,7 +49,7 @@ const rows = [
   [157, "Sistemas de Costos y Presupuestos", 5, 1, [], [23], []],
 ];
 
-export const academicSnapshot = "11/11/2026";
+export const academicSnapshot = "04/12/2026";
 export const academicStatuses = {
   approved: "Aprobada", regular: "Regularizada", ongoing: "En curso",
   option: "Optativa disponible",
@@ -58,12 +58,14 @@ export const courses = rows.map(([number, title, year, term, regular, approved, 
   id: String(number), code: `35-${String(number).padStart(2, "0")}`, title, year, term,
   regular: regular.map(String), approved: approved.map(String), exam: exam.map(String),
   elective: number >= 145,
-  status: number === 42 ? "regular" : [43, 44].includes(number) ? "ongoing"
+  status: [43, 44].includes(number) ? "ongoing"
     : number >= 145 && ![148, 157].includes(number) ? "option" : "approved",
-  note: number === 42 ? "Regularizada. Final pendiente."
-    : number === 43 ? "La práctica laboral en Kaizen finalizó; la entrega académica final permanece pendiente. Para comenzar se exige el 80 % de las asignaturas aprobadas."
+  note: number === 43 ? "La práctica laboral en Kaizen finalizó; la entrega académica final permanece pendiente. Para comenzar se exige el 80 % de las asignaturas aprobadas."
     : number === 44 ? "En curso. Tesis: Modelo Predictivo de Deserción Estudiantil. Para comenzar: 80 % de las asignaturas aprobadas. Para rendir: la totalidad de las asignaturas del plan aprobadas."
     : [148, 157].includes(number) ? "Optativa aprobada."
     : number >= 145 ? "Optativa disponible." : "",
   resolutionCode: number === 45 ? "35-60" : number >= 145 ? `35-${number - 100}` : `35-${String(number).padStart(2, "0")}`,
 }));
+
+export const approvedCount = courses.filter(course => course.status === "approved").length;
+export const degreeProgress = (approvedCount / courses.length).toLocaleString("es-AR", { style: "percent", maximumFractionDigits: 2 });

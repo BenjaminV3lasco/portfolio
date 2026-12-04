@@ -252,10 +252,10 @@ export function ConnectionMap({ nodes, edges, selected, onSelect, label, academi
       <div className="tree-world" style={{ width: layout.width, height: layout.height, transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})` }}>
         {layout.headings?.map((heading) => <h4 className="semester-heading" key={heading.label} style={{ top: heading.y }}>{heading.label}</h4>)}
         <svg className="tree-lines" width={layout.width} height={layout.height} aria-hidden="true">
-          {academic ? layout.links.map(({ from, to, kind, points }) => {
+          {academic ? [...layout.links].sort((a, b) => a.emphasis - b.emphasis).map(({ from, to, kind, points, emphasis }) => {
             const last = points.at(-1), prev = points.at(-2);
             const angle = Math.atan2(last.y - prev.y, last.x - prev.x) * 180 / Math.PI;
-            return <g key={from + ":" + to} data-from={from} data-to={to} className={`course-edge ${kind} ${from === selected || to === selected ? "direct" : ""}`}>
+            return <g key={from + ":" + to} data-from={from} data-to={to} className={`course-edge ${kind} ${["context", "chain", "direct"][emphasis]}`}>
               <polyline points={points.map(p => `${p.x},${p.y}`).join(" ")} />
               <polygon points="-13,-5 -2,0 -13,5" transform={`translate(${last.x} ${last.y}) rotate(${angle})`} />
             </g>;
@@ -267,6 +267,8 @@ export function ConnectionMap({ nodes, edges, selected, onSelect, label, academi
         </svg>
         {layout.nodes.map((item) => {
           const node=model.byId.get(item.id), count=model.outgoing.get(item.id).length;
+          const prerequisite = academicView === "route" && model.incoming.get(selected).find(edge => edge.from === item.id);
+          const successor = academicView === "route" && model.outgoing.get(selected).find(edge => edge.to === item.id);
           return <button type="button" key={item.key} data-node-id={item.id} data-reference={item.reference} data-sfx="tab"
             draggable={false}
             className={`branch-node ${node.status ?? ""} ${selected === item.id ? "selected" : ""} ${item.reference ? "reference" : ""}`}
@@ -277,9 +279,8 @@ export function ConnectionMap({ nodes, edges, selected, onSelect, label, academi
             <strong>{node.title}</strong>
             <small className={academic ? "node-status" : "node-technologies"}>{node.statusLabel ?? (item.reference ? t("↗ Ver rama compartida") : node.skills?.slice(0,3).join(" · "))}</small>
             {!academic && <b>{item.reference ? "↗" : count ? (expanded.has(item.id) ? "−" : "+") + " " + count : "●"}</b>}
-            {academic && academicView === "route" && item.id !== selected && <small className="course-role">{
-              model.incoming.get(selected).some(edge => edge.from === item.id) ? t("Requisito previo") : t("La requiere")
-            }</small>}
+            {prerequisite && <small className="course-role">{t(prerequisite.kind === "approved" ? "Se necesita aprobada" : "Se necesita regularizada")}</small>}
+            {successor && <small className="course-role">{t(successor.kind === "approved" ? "La requiere aprobada" : "La requiere regularizada")}</small>}
           </button>;
         })}
       </div>
