@@ -5,16 +5,34 @@ import { SkillsTree } from "./components/SkillsTree.jsx";
 import { CursorCompanion } from "./components/CursorCompanion.jsx";
 import { AcademicMap } from "./components/AcademicMap.jsx";
 import { ProjectComputer } from "./components/ProjectComputer.jsx";
+import { RetroVideo } from "./components/RetroVideo.jsx";
 import { FocusedPanel } from "./components/FocusedPanel.jsx";
 import { PhoneKeypad } from "./components/PhoneKeypad.jsx";
+import { FieldGuide } from "./components/FieldGuide.jsx";
 import { deskItems, phoneKeys } from "./data/deskLayout.js";
 import { objectViews, getObjectFrame, easeCameraTravel } from "./data/roomNavigation.js";
-import { menuItems, sections } from "./data/portfolio.js";
+import { menuItems } from "./data/portfolio.js";
+import { sectionsFor } from "./i18n/content.js";
+import { useLanguage } from "./i18n/Language.jsx";
 import * as THREE from "three";
 
 export default function App() {
+  const { language, setLanguage, t } = useLanguage();
+  const sections = sectionsFor(language);
   const [mode, setMode] = useState("menu");
   const [activeSection, setActiveSection] = useState(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [pulseHints, setPulseHints] = useState(() => {
+    try {
+      const saved = localStorage.getItem("portfolio-object-light");
+      if (saved === "pulse" || saved === "steady") return saved === "pulse";
+    } catch { /* Storage is optional. */ }
+    return true;
+  });
+  function changeHintLight(pulse) {
+    setPulseHints(pulse);
+    try { localStorage.setItem("portfolio-object-light", pulse ? "pulse" : "steady"); } catch { /* Optional. */ }
+  }
   const [viewReady, setViewReady] = useState(false);
   const computerSurface = useRef(null);
   const phoneSurface = useRef(null);
@@ -25,7 +43,7 @@ export default function App() {
   const [tooltip, setTooltip] = useState({ visible: false, label: "", x: 0, y: 0 });
   const [classicSection, setClassicSection] = useState("about");
   const [isMusicEnabled, setIsMusicEnabled] = useState(false);
-  const [audioStatus, setAudioStatus] = useState("MÚSICA OFF");
+  const [musicError, setMusicError] = useState(false);
   const [effectsEnabled, setEffectsEnabled] = useState(() => {
     try { return localStorage.getItem("portfolio-effects") !== "off"; } catch { return true; }
   });
@@ -44,10 +62,10 @@ export default function App() {
 
   const currentSection = useMemo(
     () => (activeSection ? sections[activeSection] : null),
-    [activeSection],
+    [activeSection, sections],
   );
   const currentClassicSection = sections[classicSection] ?? sections.about;
-  const canExploreObjects = mode === "explore" && !activeSection;
+  const canExploreObjects = mode === "explore" && !activeSection && !guideOpen;
   const computerOpen = mode === "explore" && activeSection === "projects";
 
   useEffect(() => {
@@ -273,7 +291,7 @@ export default function App() {
     if (isMusicEnabled) {
       audio.pause();
       setIsMusicEnabled(false);
-      setAudioStatus("MÚSICA OFF");
+      setMusicError(false);
       return;
     }
 
@@ -281,9 +299,9 @@ export default function App() {
       audio.volume = 0.34;
       await audio.play();
       setIsMusicEnabled(true);
-      setAudioStatus("MÚSICA ON");
+      setMusicError(false);
     } catch {
-      setAudioStatus("AGREGAR MÚSICA");
+      setMusicError(true);
     }
   }
 
@@ -301,7 +319,7 @@ export default function App() {
       >
         <color attach="background" args={["#171419"]} />
         <fog attach="fog" args={["#171419", 5, 13]} />
-        <ambientLight intensity={0.48} />
+        <ambientLight intensity={0.54} />
         <hemisphereLight args={["#d2e0e4", "#51484a", 0.5]} />
         <directionalLight
           castShadow
@@ -313,7 +331,7 @@ export default function App() {
           shadow-camera-right={6}
           shadow-camera-top={6}
           shadow-camera-bottom={-6}
-          shadow-normalBias={0.025}
+          shadow-normalBias={0.009}
           shadow-bias={-0.00015}
           shadow-radius={2.5}
         />
@@ -329,6 +347,7 @@ export default function App() {
             phoneSurface={phoneSurface}
             phoneInteraction={phoneInteraction}
             proximityEnabled={canExploreObjects}
+            pulseHints={pulseHints}
             activeSection={activeSection}
             hoveredSection={hoveredSection}
             onHoverSection={setObjectHover}
@@ -353,16 +372,16 @@ export default function App() {
       </Canvas>
 
       {(mode === "menu" || mode === "entering") && (
-        <section className={`start-screen ${mode === "entering" ? "leaving" : ""}`} aria-label="Menu inicial">
+        <section className={`start-screen ${mode === "entering" ? "leaving" : ""}`} aria-label={t("Menu inicial")}>
           <div className="title-block">
-            <h1>PORTFOLIO 3D RETRO</h1>
+            <h1>{t("PORTFOLIO 3D RETRO")}</h1>
             <p className="menu-subtitle">Benjamín Velasco  -  Full Stack Developer</p>
-            <p className="press-start">PRESIONA INICIAR</p>
+            <p className="press-start">{t("PRESIONA INICIAR")}</p>
           </div>
-          <nav className="main-menu" aria-label="Menu del portfolio">
+          <nav className="main-menu" aria-label={t("Menu del portfolio")}>
             {menuItems.map((item) => (
               <button key={item.id} type="button" data-sfx={item.id === "start" ? "start" : "open"} onClick={() => selectMenuItem(item.id)}>
-                {item.label}
+                {t(item.label)}
               </button>
             ))}
           </nav>
@@ -370,12 +389,12 @@ export default function App() {
       )}
 
       {canExploreObjects && (
-        <p className="explore-hint">Hacé clic en los objetos para explorar</p>
+        <p className="explore-hint">{t("Hacé clic en los objetos para explorar")}</p>
       )}
 
       {activeSection && !viewReady && (
         <button className="room-return" type="button" data-sfx="close" onClick={closePanel}>
-          <span aria-hidden="true">←</span><span>Volver a la habitación</span>
+          <span aria-hidden="true">←</span><span>{t("Volver a la habitación")}</span>
         </button>
       )}
 
@@ -394,12 +413,12 @@ export default function App() {
 
       {mode === "classic" && (
         <section className={`interface-panel classic-panel ${classicSection === "projects" ? "projects-panel" : ""} ${classicSection === "skills" ? "skills-panel" : ""}`} aria-live="polite">
-          <button className="panel-close" type="button" data-sfx="close" onClick={() => setMode("menu")} aria-label="Cerrar panel">
+          <button className="panel-close" type="button" data-sfx="close" onClick={() => setMode("menu")} aria-label={t("Cerrar panel")}>
             X
           </button>
-          <p className="eyebrow">Modo clásico</p>
-          <h1>VISTA RÁPIDA</h1>
-          <nav className="classic-tabs" aria-label="Secciones rápidas">
+          <p className="eyebrow">{t("Modo clásico")}</p>
+          <h1>{t("VISTA RÁPIDA")}</h1>
+          <nav className="classic-tabs" aria-label={t("Secciones rápidas")}>
             {Object.entries(sections).map(([id, section]) => (
               <button
                 className={id === classicSection ? "active" : ""}
@@ -428,38 +447,51 @@ export default function App() {
 
       {tooltip.visible && (
         <div className="object-tooltip" style={{ left: Math.max(0, Math.min(tooltip.x, window.innerWidth - 220)), top: Math.max(0, Math.min(tooltip.y, window.innerHeight - 85)), maxWidth: 180 }}>
-          {tooltip.label}
+          {t(tooltip.label)}
         </div>
       )}
 
       {canExploreObjects && (
         <button className="classic-toggle" type="button" data-sfx="open" onClick={() => setMode("classic")}>
-          MODO CLÁSICO
+          {t("MODO CLÁSICO")}
         </button>
       )}
 
-      <div className="audio-controls" role="group" aria-label="Audio" style={{ display: activeSection ? "none" : undefined }}>
+      {!activeSection && ["menu", "explore", "classic"].includes(mode) && <FieldGuide open={guideOpen} setOpen={setGuideOpen}>
+      <div className="guide-audio" role="group" aria-label="Audio">
       <button className={`sound-toggle effects-toggle ${effectsEnabled ? "playing" : ""}`} type="button"
-        data-sfx="none" aria-pressed={effectsEnabled} title="Efectos de interacción"
-        aria-label={effectsEnabled ? "Desactivar efectos de sonido" : "Activar efectos de sonido"} onClick={toggleEffects}>
+        data-sfx="none" aria-pressed={effectsEnabled} title={t("Efectos de interacción")}
+        aria-label={t("Efectos de sonido")} onClick={toggleEffects}>
         <span className="speaker-icon" aria-hidden="true"><span /></span>
-        <span>EFECTOS {effectsEnabled ? "ON" : "OFF"}</span>
+        <span>{t("Efectos de sonido")}</span><strong>{t(effectsEnabled ? "Activados" : "Desactivados")}</strong>
       </button>
       <button
         className={`sound-toggle ${isMusicEnabled ? "playing" : ""}`}
         type="button"
         onClick={toggleMusic}
-        aria-label={isMusicEnabled ? "Desactivar música" : "Activar música"}
-        title={audioStatus}
+        aria-label={t("Música de fondo")}
         aria-pressed={isMusicEnabled}
       >
         <span className="speaker-icon" aria-hidden="true">
           <span />
         </span>
-        <span>{audioStatus}</span>
+        <span>{t("Música de fondo")}</span><strong>{t(isMusicEnabled ? "Activada" : "Desactivada")}</strong>
       </button>
+      {musicError && <small role="status">{t("No se pudo reproducir la música.")}</small>}
       </div>
-
+      <fieldset className="guide-light">
+        <legend>{t("Pistas de objetos")}</legend>
+        {[[true, "Pulso suave"], [false, "Luz fija"]].map(([value, label]) =>
+          <label key={label}><input type="radio" name="object-light" value={value ? "pulse" : "steady"}
+            checked={pulseHints === value} onChange={() => changeHintLight(value)} /><span>{t(label)}</span></label>)}
+      </fieldset>
+      <fieldset className="guide-light">
+        <legend>{t("Idioma")}</legend>
+        {[["es", "Español"], ["en", "English"]].map(([code, name]) =>
+          <label key={code}><input type="radio" name="language" value={code}
+            checked={language === code} onChange={() => setLanguage(code)} /><span lang={code}>{name}</span></label>)}
+      </fieldset>
+      </FieldGuide>}
       <div className="crt-overlay" aria-hidden="true" />
       {(canExploreObjects || mode === "classic") && <CursorCompanion interactive={hoveredSection} />}
     </main>
@@ -467,6 +499,7 @@ export default function App() {
 }
 
 function ProfileDetails({ section, onSound }) {
+  const { t } = useLanguage();
   const [view, setView] = useState("profile");
   const [company, setCompany] = useState(0);
   const tabs = [{ id: "profile", label: "Perfil" }, { id: "facts", label: "Datos" }, { id: "experience", label: "Experiencia" }];
@@ -487,13 +520,13 @@ function ProfileDetails({ section, onSound }) {
 
   return (
     <div className="profile-details">
-      <div className="profile-tabs" role="tablist" aria-label="Perfil profesional">
+      <div className="profile-tabs" role="tablist" aria-label={t("Perfil profesional")}>
         {tabs.map((tab, index) => (
           <button key={tab.id} id={`profile-tab-${tab.id}`} role="tab" type="button" data-sfx="tab"
             aria-selected={view === tab.id} aria-controls="profile-content"
             tabIndex={view === tab.id ? 0 : -1}
             onKeyDown={(event) => navigateTabs(event, index)} onClick={() => setView(tab.id)}>
-            {tab.label}
+            {t(tab.label)}
           </button>
         ))}
       </div>
@@ -502,7 +535,7 @@ function ProfileDetails({ section, onSound }) {
         {view === "facts" && <SectionDetails section={{ label: section.label, lines: [], facts: section.facts }} />}
         {view === "experience" && (
           <>
-            <div className="company-selector" role="group" aria-label="Empresa">
+            <div className="company-selector" role="group" aria-label={t("Empresa")}>
               {section.experience.map((item, index) => (
                 <button key={item.company} type="button" data-sfx="tab" aria-pressed={company === index} onClick={() => setCompany(index)}>{item.company}</button>
               ))}
@@ -520,6 +553,7 @@ function ProfileDetails({ section, onSound }) {
 }
 
 function SectionDetails({ section, onSound }) {
+  const { t } = useLanguage();
   const [academicOpen, setAcademicOpen] = useState(false);
   const [page, setPage] = useState(0);
   const [compact, setCompact] = useState(() => window.matchMedia("(max-width: 1100px)").matches);
@@ -548,7 +582,7 @@ function SectionDetails({ section, onSound }) {
       )}
 
       {section.links && (
-        <div className="social-links" aria-label={`Enlaces de ${section.label}`}>
+        <div className="social-links" aria-label={t("Enlaces de {section}", { section: section.label })}>
           {section.links.map((link) => (
             <a
               download={link.download}
@@ -566,31 +600,18 @@ function SectionDetails({ section, onSound }) {
 
       {section.projects && (
         <>
-        <nav className="project-pagination" aria-label="Páginas de proyectos">
-          <button type="button" data-sfx="previous" title="Proyectos anteriores" aria-label="Proyectos anteriores" disabled={page === 0} onClick={() => setPage((current) => current - 1)}>&larr;</button>
-          <span role="status">Página {page + 1} de {pageCount}</span>
-          <button type="button" data-sfx="next" title="Proyectos siguientes" aria-label="Proyectos siguientes" disabled={page >= pageCount - 1} onClick={() => setPage((current) => current + 1)}>&rarr;</button>
+        <nav className="project-pagination" aria-label={t("Páginas de proyectos")}>
+          <button type="button" data-sfx="previous" title={t("Proyectos anteriores")} aria-label={t("Proyectos anteriores")} disabled={page === 0} onClick={() => setPage((current) => current - 1)}>&larr;</button>
+          <span role="status">{t("Página {page} de {total}", { page: page + 1, total: pageCount })}</span>
+          <button type="button" data-sfx="next" title={t("Proyectos siguientes")} aria-label={t("Proyectos siguientes")} disabled={page >= pageCount - 1} onClick={() => setPage((current) => current + 1)}>&rarr;</button>
         </nav>
-        <div className="project-grid" aria-label="Misiones de proyecto">
+        <div className="project-grid" aria-label={t("Misiones de proyecto")}>
           {section.projects.slice(page * pageSize, (page + 1) * pageSize).map((project) => (
             <article className="project-card" key={project.title}>
-              {(project.video || project.image) && (
-              <div className="project-preview" aria-hidden="true">
-                <span>{project.code}</span>
-                {project.video ? (
-                  <video autoPlay loop muted playsInline preload="metadata" poster={project.image}>
-                    <source src={project.video} type="video/mp4" />
-                  </video>
-                ) : project.image ? (
-                  <img alt="" src={project.image} />
-                ) : (
-                  <div className="preview-window">
-                    <i />
-                    <i />
-                    <i />
-                  </div>
-                )}
-              </div>
+              {project.video ? <RetroVideo project={project} /> : project.image && (
+                <div className="project-preview" aria-hidden="true">
+                  <span>{project.code}</span><img alt="" src={project.image} />
+                </div>
               )}
               <div className="project-content">
                 <div className="project-heading">
@@ -628,11 +649,11 @@ function SectionDetails({ section, onSound }) {
       )}
 
       {section.facts && (
-        <div className="fact-grid" aria-label={`Datos de ${section.label}`}>
+        <div className="fact-grid" aria-label={t("Datos de {section}", { section: section.label })}>
           {section.facts.map((fact) => (
-            fact.label === "Carrera" && section === sections.education ? (
+            fact.action === "courses" ? (
               <button type="button" className="fact-card degree-link" key={fact.label} data-sfx="open" onClick={() => setAcademicOpen(true)}>
-                <span>{fact.label}</span><strong>{fact.value}</strong><small>Ver materias y correlativas ↗</small>
+                <span>{fact.label}</span><strong>{fact.value}</strong><small>{t("Ver materias y correlativas ↗")}</small>
               </button>
             ) : <div className="fact-card" key={`${fact.label}-${fact.value}`}>
               <span>{fact.label}</span>
@@ -750,8 +771,9 @@ function CameraRig({ mode, activeSection, onViewReady, onRoomReady, computerSurf
     const destination = mode === "menu" ? cameraProfile.menu : cameraProfile.explore;
     const lookTarget = objectFrame?.target ?? (mode === "menu" ? cameraProfile.menuTarget : cameraProfile.exploreTarget);
     framedPosition.copy(destination);
-    if (mode !== "menu" && size.width >= 900) {
-      framedPosition.lerp(lookTarget, 0.1);
+    if (!objectFrame) {
+      const approach = mode === "menu" ? 0.035 : size.width >= 900 ? 0.135 : 0.045;
+      framedPosition.lerp(lookTarget, approach);
     }
     let fov = cameraProfile.fov;
     if (objectFrame) {
