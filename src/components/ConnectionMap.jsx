@@ -1,10 +1,11 @@
+import { layoutCourseGraph } from "../data/courseGraph.js";
+import { useLanguage } from "../i18n/Language.jsx";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 const NODE_W = 260, NODE_H = 164, GAP_X = 28, GAP_Y = 90;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
-// Each course has one main branch. Additional prerequisite links become references,
-// so every real relation remains navigable without crossing other branches.
+// Skills can point to shared branches; the curriculum uses a directed graph instead.
 function makeTree(nodes, edges) {
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const incoming = new Map(nodes.map((node) => [node.id, []]));
@@ -34,7 +35,8 @@ function makeTree(nodes, edges) {
   return { byId, incoming, outgoing, parents, roots: nodes.filter((node) => !parents.has(node.id)) };
 }
 
-export function ConnectionMap({ nodes, edges, selected, onSelect, label, academic = false, yearView = null, onExplore }) {
+export function ConnectionMap({ nodes, edges, selected, onSelect, label, academic = false, yearView = null, academicView, onAcademicView }) {
+  const { t } = useLanguage();
   const viewport = useRef(null);
   const pending = useRef(null);
   const internalSelection = useRef(null);
@@ -45,7 +47,7 @@ export function ConnectionMap({ nodes, edges, selected, onSelect, label, academi
   const dragged = useRef(false);
   const model = useMemo(() => makeTree(nodes, edges), [nodes, edges]);
   const [expanded, setExpanded] = useState(() => new Set());
-  const [otherRoots, setOtherRoots] = useState(false);
+
   const [camera, setCamera] = useState({ x: 24, y: 24, zoom: 0.85 });
 
   const layout = useMemo(() => {
@@ -54,12 +56,13 @@ export function ConnectionMap({ nodes, edges, selected, onSelect, label, academi
       let y = 0;
       [1, 2].forEach((term) => {
         const subjects = nodes.filter((node) => node.year === yearView && node.term === term);
-        headings.push({ label: `${yearView}° año · ${term}° cuatrimestre`, y });
+        headings.push({ label: t("{year}° año · {term}° cuatrimestre", { year: yearView, term }), y });
         subjects.forEach((node, index) => placed.push({ id: node.id, key: node.id, reference: false, x: (index % 4) * (NODE_W + GAP_X), y: y + 44 + Math.floor(index / 4) * (NODE_H + 24) }));
         y += 44 + Math.ceil(subjects.length / 4) * (NODE_H + 24) + 30;
       });
       return { nodes: placed, links: [], headings, width: NODE_W * 4 + GAP_X * 3, height: y };
     }
+    if (academic) return layoutCourseGraph(nodes, edges, selected, academicView === "all", NODE_W, NODE_H);
     const placed = [], links = [];
     function branch(id, reference = false, parentId = "") {
       const children = !reference && expanded.has(id)
@@ -79,28 +82,38 @@ export function ConnectionMap({ nodes, edges, selected, onSelect, label, academi
       return node;
     }
     let left = 0;
-    model.roots.filter((node) => !academic || otherRoots || node.year === 1).forEach((node) => {
+    model.roots.forEach((node) => {
       const tree = branch(node.id);
       place(tree, left, 0);
       left += tree.width + 64;
     });
     return { nodes: placed, links, width: Math.max(NODE_W, left - 64), height: Math.max(NODE_H, ...placed.map((node) => node.y + NODE_H)) };
-  }, [model, expanded, academic, otherRoots, yearView, nodes]);
+  }, [model, expanded, academic, academicView, yearView, selected, nodes, edges, t]);
 
   useLayoutEffect(() => {
-    if (yearView !== null) {
+    if (!academic) return;
+    const host = viewport.current;
+    const fit = Math.min((host.clientWidth - 32) / layout.width, (host.clientHeight - 32) / layout.height);
+    if (yearView === null) {
+      const wholePlan = academicView === "all";
+      const zoom = clamp(fit, wholePlan ? 0.005 : 0.68, 0.9);
+      const node = layout.nodes.find(item => item.id === selected);
+      const centered = (size, extent, focus) => extent * zoom <= size || wholePlan
+        ? (size - extent * zoom) / 2 : size / 2 - focus * zoom;
+      setCamera({ zoom, x: centered(host.clientWidth, layout.width, node.x + NODE_W / 2),
+        y: centered(host.clientHeight, layout.height, node.y + NODE_H / 2) });
+    } else {
       pending.current = null;
-      const host = viewport.current;
       const zoom = host.clientWidth >= 800 ? Math.min(0.85, (host.clientWidth - 48) / layout.width, (host.clientHeight - 48) / layout.height) : 0.65;
       setCamera({ x: 24, y: 24, zoom });
     }
-  }, [yearView]);
+  }, [academic, academicView, yearView, layout, selected]);
 
   function reveal(id) {
     const ancestors = [];
     let parent = model.parents.get(id);
     while (parent && !ancestors.includes(parent)) { ancestors.push(parent); parent = model.parents.get(parent); }
-    setOtherRoots(true);
+
     setExpanded((old) => new Set([...old, ...ancestors, id]));
     pending.current = id;
   }
@@ -109,7 +122,7 @@ export function ConnectionMap({ nodes, edges, selected, onSelect, label, academi
     const previous = previousSelection.current;
     if (previous.selected === selected && previous.nodes === nodes && previous.edges === edges) return;
     previousSelection.current = { selected, nodes, edges };
-    if (yearView !== null) return;
+    if (academic) return;
     if (internalSelection.current === selected) { internalSelection.current = null; return; }
     if (model.byId.has(selected)) reveal(selected);
   }, [selected, model, yearView]);
@@ -146,7 +159,7 @@ export function ConnectionMap({ nodes, edges, selected, onSelect, label, academi
   }, []);
 
   function activate(item) {
-    if (yearView !== null) { onExplore?.(); onSelect(item.id); reveal(item.id); return; }
+    if (academic) { onSelect(item.id); return; }
     internalSelection.current = item.id;
     onSelect(item.id);
     if (item.reference) { reveal(item.id); return; }
@@ -200,14 +213,23 @@ export function ConnectionMap({ nodes, edges, selected, onSelect, label, academi
 
   const current = model.byId.get(selected);
   return <section className="explorable-tree">
-    <div className="tree-tools" role="group" aria-label="Controles del árbol">
-      <button type="button" aria-label="Alejar árbol" title="Alejar" onClick={() => zoomAt(0.8, viewport.current.clientWidth / 2, viewport.current.clientHeight / 2)}>−</button>
-      <output aria-label="Nivel de zoom">{Math.round(camera.zoom * 100)} %</output>
-      <button type="button" aria-label="Acercar árbol" title="Acercar" onClick={() => zoomAt(1.25, viewport.current.clientWidth / 2, viewport.current.clientHeight / 2)}>+</button>
-      <button type="button" title="Mostrar todas las ramas" onClick={() => { onExplore?.(); pending.current = "fit"; setOtherRoots(true); setExpanded(new Set(nodes.map((node) => node.id))); }}>Expandir todo</button>
-      <button type="button" title="Volver al inicio del árbol" onClick={() => { pending.current = null; setOtherRoots(false); setExpanded(new Set()); setCamera({ x: 24, y: 24, zoom: 0.85 }); }}>Contraer todo</button>
-      <button type="button" title="Centrar toda la vista" onClick={() => { const host = viewport.current; const zoom = clamp(Math.min((host.clientWidth - 48) / layout.width, (host.clientHeight - 48) / layout.height), 0.005, 1); setCamera({ zoom, x: (host.clientWidth - layout.width * zoom) / 2, y: 24 }); }}>Vista general</button>
+    <div className="tree-tools" role="group" aria-label={t("Controles del árbol")}>
+      <button type="button" aria-label={t("Alejar árbol")} title={t("Alejar")} onClick={() => zoomAt(0.8, viewport.current.clientWidth / 2, viewport.current.clientHeight / 2)}>−</button>
+      <output aria-label={t("Nivel de zoom")}>{Math.round(camera.zoom * 100)} %</output>
+      <button type="button" aria-label={t("Acercar árbol")} title={t("Acercar")} onClick={() => zoomAt(1.25, viewport.current.clientWidth / 2, viewport.current.clientHeight / 2)}>+</button>
+      {academic ? <>
+        <button type="button" aria-pressed={academicView === "all"} onClick={() => onAcademicView("all")}>{t("Plan completo")}</button>
+        <button type="button" aria-pressed={academicView === "route"} onClick={() => onAcademicView("route")}>{t("Recorrido de la materia")}</button>
+        <button type="button" aria-pressed={academicView === "year"} onClick={() => onAcademicView("year")}>{t("Materias del año")}</button>
+      </> : <>
+      <button type="button" title={t("Mostrar todas las ramas")} onClick={() => { pending.current = "fit"; setExpanded(new Set(nodes.map((node) => node.id))); }}>{t("Expandir todo")}</button>
+      <button type="button" title={t("Volver al inicio del árbol")} onClick={() => { pending.current = null; setExpanded(new Set()); setCamera({ x: 24, y: 24, zoom: 0.85 }); }}>{t("Contraer todo")}</button>
+      </>}
+      <button type="button" title={t("Centrar toda la vista")} onClick={() => { const host = viewport.current; const zoom = clamp(Math.min((host.clientWidth - 48) / layout.width, (host.clientHeight - 48) / layout.height), 0.005, 1); setCamera({ zoom, x: (host.clientWidth - layout.width * zoom) / 2, y: 24 }); }}>{t("Vista general")}</button>
     </div>
+    {academic && yearView === null && <div className="course-edge-key" aria-label={t("Correlativas para cursar")}>
+      <span>{t("Para cursar:")}</span><span className="approved">{t("Aprobación previa")}</span><span className="regular">{t("Regularidad previa")}</span>
+    </div>}
     <div ref={viewport} className="tree-canvas" role="region" tabIndex={0} aria-label={label}
       onDragStart={(event) => event.preventDefault()}
       onContextMenu={(event) => event.preventDefault()}
@@ -230,7 +252,14 @@ export function ConnectionMap({ nodes, edges, selected, onSelect, label, academi
       <div className="tree-world" style={{ width: layout.width, height: layout.height, transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})` }}>
         {layout.headings?.map((heading) => <h4 className="semester-heading" key={heading.label} style={{ top: heading.y }}>{heading.label}</h4>)}
         <svg className="tree-lines" width={layout.width} height={layout.height} aria-hidden="true">
-          {layout.links.map(({ from, to }) => {
+          {academic ? layout.links.map(({ from, to, kind, points }) => {
+            const last = points.at(-1), prev = points.at(-2);
+            const angle = Math.atan2(last.y - prev.y, last.x - prev.x) * 180 / Math.PI;
+            return <g key={from + ":" + to} data-from={from} data-to={to} className={`course-edge ${kind} ${from === selected || to === selected ? "direct" : ""}`}>
+              <polyline points={points.map(p => `${p.x},${p.y}`).join(" ")} />
+              <polygon points="-13,-5 -2,0 -13,5" transform={`translate(${last.x} ${last.y}) rotate(${angle})`} />
+            </g>;
+          }) : layout.links.map(({ from, to }) => {
             const x1=from.x+NODE_W/2, y1=from.y+NODE_H, x2=to.x+NODE_W/2, y2=to.y;
             const mid=y1+GAP_Y/2;
             return <g key={to.key} className={to.reference ? "reference-line" : ""}><path d={`M${x1} ${y1} V${mid} H${x2} V${y2-8}`} /><path d={`M${x2-4} ${y2-14} L${x2} ${y2-8} L${x2+4} ${y2-14}`} /></g>;
@@ -241,13 +270,16 @@ export function ConnectionMap({ nodes, edges, selected, onSelect, label, academi
           return <button type="button" key={item.key} data-node-id={item.id} data-reference={item.reference} data-sfx="tab"
             draggable={false}
             className={`branch-node ${node.status ?? ""} ${selected === item.id ? "selected" : ""} ${item.reference ? "reference" : ""}`}
-            style={{ left:item.x, top:item.y, width:NODE_W, height:NODE_H, "--node-accent": node.accent }} aria-expanded={count && !item.reference ? expanded.has(item.id) : undefined}
+            style={{ left:item.x, top:item.y, width:NODE_W, height:NODE_H, "--node-accent": node.accent }} aria-current={academic && selected === item.id ? "true" : undefined} aria-expanded={!academic && count > 0 && !item.reference ? expanded.has(item.id) : undefined}
             title={node.title} onClick={() => activate(item)}
             onFocus={() => { if (document.activeElement?.matches(":focus-visible")) setCamera((old) => ({...old,x:viewport.current.clientWidth/2-(item.x+NODE_W/2)*old.zoom,y:40-item.y*old.zoom})); }}>
-            <span>{academic ? `${node.year}° año · ${node.term}° cuatrimestre` : node.label}</span>
+            <span>{academic ? t("{year}° año · {term}° cuatrimestre", { year: node.year, term: node.term }) : node.label}</span>
             <strong>{node.title}</strong>
-            <small className={academic ? "node-status" : "node-technologies"}>{node.statusLabel ?? (item.reference ? "↗ Ver rama compartida" : node.skills?.slice(0,3).join(" · "))}</small>
-            <b>{item.reference ? "↗" : count ? (expanded.has(item.id) ? "−" : "+") + " " + count : "●"}</b>
+            <small className={academic ? "node-status" : "node-technologies"}>{node.statusLabel ?? (item.reference ? t("↗ Ver rama compartida") : node.skills?.slice(0,3).join(" · "))}</small>
+            {!academic && <b>{item.reference ? "↗" : count ? (expanded.has(item.id) ? "−" : "+") + " " + count : "●"}</b>}
+            {academic && academicView === "route" && item.id !== selected && <small className="course-role">{
+              model.incoming.get(selected).some(edge => edge.from === item.id) ? t("Requisito previo") : t("La requiere")
+            }</small>}
           </button>;
         })}
       </div>

@@ -1,7 +1,9 @@
+import { useLanguage } from "../i18n/Language.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import { CursorCompanion } from "./CursorCompanion.jsx";
 
 export function FocusedPanel({ section, sectionId, onClose, children }) {
+  const { t } = useLanguage();
   const dialog = useRef(null);
   const closeTimer = useRef(null);
   const [closing, setClosing] = useState(false);
@@ -38,7 +40,7 @@ export function FocusedPanel({ section, sectionId, onClose, children }) {
       <header className="focused-heading">
         <p className="eyebrow">{section.label}</p>
         <button className="panel-close" type="button" data-sfx="close" onClick={leave}
-          title="Volver a la habitación" aria-label="Volver a la habitación">×</button>
+          title={t("Volver a la habitación")} aria-label={t("Volver a la habitación")}>×</button>
         <h1 id="focused-title">{section.title}</h1>
         {section.subtitle && <h2>{section.subtitle}</h2>}
       </header>
