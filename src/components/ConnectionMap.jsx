@@ -223,7 +223,12 @@ export function ConnectionMap({ nodes, edges, selected, onSelect, label, academi
       <button type="button" title={t("Mostrar todas las ramas")} onClick={() => { pending.current = "fit"; setExpanded(new Set(nodes.map((node) => node.id))); }}>{t("Expandir todo")}</button>
       <button type="button" title={t("Volver al inicio del árbol")} onClick={() => { pending.current = null; setExpanded(new Set()); setCamera({ x: 24, y: 24, zoom: 0.85 }); }}>{t("Contraer todo")}</button>
       </>}
-      <button type="button" title={t("Centrar toda la vista")} onClick={() => { const host = viewport.current; const zoom = clamp(Math.min((host.clientWidth - 48) / layout.width, (host.clientHeight - 48) / layout.height), 0.005, 1); setCamera({ zoom, x: (host.clientWidth - layout.width * zoom) / 2, y: 24 }); }}>{t(academic ? "Ajustar vista" : "Vista general")}</button>
+      <button type="button" title={t("Centrar toda la vista")} onClick={() => {
+        const host = viewport.current;
+        const zoom = clamp(Math.min((host.clientWidth - 48) / layout.width, (host.clientHeight - 48) / layout.height), 0.005, 1);
+        setCamera({ zoom, x: (host.clientWidth - layout.width * zoom) / 2,
+          y: academic ? (host.clientHeight - layout.height * zoom) / 2 : 24 });
+      }}>{t(academic ? "Ajustar vista" : "Vista general")}</button>
     </div>
     {academic && yearView === null && <div className="course-edge-key" aria-label={t("Correlativas para cursar")}>
       <span>{t("Para cursar:")}</span><span className="approved">{t("Aprobación previa")}</span><span className="regular">{t("Regularidad previa")}</span>
@@ -249,13 +254,12 @@ export function ConnectionMap({ nodes, edges, selected, onSelect, label, academi
       </svg>
       <div className="tree-world" style={{ width: layout.width, height: layout.height, transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})` }}>
         {layout.headings?.map((heading) => <h4 className="semester-heading" key={heading.label} style={{ top: heading.y }}>{heading.label}</h4>)}
-        <svg className="tree-lines" width={layout.width} height={layout.height} aria-hidden="true">
-          {academic ? layout.links.map(({ from, to, kind, points }) => {
-            const last = points.at(-1), prev = points.at(-2);
-            const angle = Math.atan2(last.y - prev.y, last.x - prev.x) * 180 / Math.PI;
+        <svg className={`tree-lines${academic ? " course-lines" : ""}`} width={layout.width} height={layout.height} aria-hidden="true">
+          {academic ? layout.links.map(({ from, to, kind, start, end, handle }) => {
             return <g key={from + ":" + to} data-from={from} data-to={to} className={`course-edge ${kind}`}>
-              <polyline points={points.map(p => `${p.x},${p.y}`).join(" ")} />
-              <polygon points="-13,-5 -2,0 -13,5" transform={`translate(${last.x} ${last.y}) rotate(${angle})`} />
+              <path d={`M${start.x} ${start.y} C${start.x} ${start.y + handle} ${end.x} ${end.y - handle} ${end.x} ${end.y}`} />
+              <circle cx={start.x} cy={start.y} r="4.5" />
+              <polygon points="-6,-12 0,0 6,-12" transform={`translate(${end.x} ${end.y})`} />
             </g>;
           }) : layout.links.map(({ from, to }) => {
             const x1=from.x+NODE_W/2, y1=from.y+NODE_H, x2=to.x+NODE_W/2, y2=to.y;

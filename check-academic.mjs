@@ -40,9 +40,19 @@ function checkLayout(selected) {
   assert.equal(byId.size, graph.nodes.length, "Una tarjeta por materia");
   assert.deepEqual(new Set(byId.keys()), new Set([selected, ...required.flatMap(e => [e.from, e.to])]));
   assert.deepEqual(graph.links.map(({ from, to, kind }) => ({ from, to, kind })), required);
-  for (const { from, to, points } of graph.links) {
-    assert(byId.get(from).y + 164 < byId.get(to).y, "Cada correlativa precede a su destino");
-    assert(points.length >= 2 && points.every(p => Number.isFinite(p.x) && Number.isFinite(p.y)));
+  for (const { from, to, start, end, handle } of graph.links) {
+    const source = byId.get(from), target = byId.get(to);
+    assert.equal(start.y, source.y + 164, "Sale del borde inferior de la materia");
+    assert.equal(end.y, target.y, "Llega al borde superior de la correlativa");
+    assert(start.x > source.x && start.x < source.x + 260);
+    assert(end.x > target.x && end.x < target.x + 260);
+    assert(handle > 0 && handle * 2 < end.y - start.y);
+    for (const other of graph.links) {
+      if (other.from === from && other.to === to) continue;
+      if (other.start.y !== start.y || other.end.y !== end.y) continue;
+      assert.equal(handle, other.handle);
+      assert((start.x - other.start.x) * (end.x - other.end.x) > 0, "Las ramas de una fila no se cruzan");
+    }
   }
 }
 courses.forEach(course => checkLayout(course.id));

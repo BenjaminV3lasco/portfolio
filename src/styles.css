@@ -1525,9 +1525,11 @@ h2 {
 .tree-lines .reference-line path { stroke: #8eb9d2; stroke-dasharray: 5 4; }
 .course-edge, .course-edge-key .approved { color: #e7c27b; }
 .course-edge.regular, .course-edge-key .regular { color: #98cbe4; }
-.course-edge polyline { fill: none; stroke: currentColor; stroke-width: 3; stroke-linejoin: round; }
-.course-edge.regular polyline { stroke-dasharray: 7 4; }
-.course-edge polygon { fill: currentColor; }
+.tree-lines.course-lines { z-index: 1; }
+.tree-lines .course-edge path { stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+.course-edge.regular path { stroke-dasharray: 7 6; }
+.course-edge circle, .course-edge polygon { fill: currentColor; }
+.course-edge circle { stroke: #161d2a; stroke-width: 1.5; }
 .course-edge-key { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 10px; color: #d7ddce; font-size: 14px; }
 .course-edge-key .regular::before, .course-edge-key .approved::before { content: ""; display: inline-block; width: 22px; margin-right: 6px; border-top: 2px solid; vertical-align: middle; }
 .course-edge-key .regular::before { border-top-style: dashed; }
