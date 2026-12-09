@@ -1207,16 +1207,33 @@ h2 {
   .interface-panel, .profile-content { scrollbar-color: auto; }
 }
 
+.guide-icon {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  flex: none;
+  cursor: pointer;
+  border: 2px solid #86988b;
+  border-radius: 3px;
+  background: #18251f;
+  color: #f4d48a;
+  box-shadow: inset 2px 2px #3d5145, 2px 3px #101612;
+}
+.guide-icon:hover, .guide-icon:focus-visible {
+  border-color: #91d9a2;
+  background: #263c33;
+  color: #fff1bc;
+}
+.guide-icon:active { box-shadow: inset 2px 2px #101612; }
 .guide-trigger {
   position: fixed;
   right: clamp(14px, 3vw, 34px);
   bottom: clamp(14px, 3vw, 34px);
   z-index: 3;
-  min-width: 98px; height: 44px; padding: 0 14px;
-  border: 2px solid #86988b; border-radius: 3px; background: #18251f;
-  color: #f4d48a; font: bold 14px monospace; text-transform: uppercase; box-shadow: inset 2px 2px #3d5145, 2px 3px #101612;
 }
-.guide-trigger:hover, .guide-trigger:focus-visible { border-color: #91d9a2; color: #fff1bc; }
 .field-guide {
   position: fixed; inset: auto clamp(14px, 3vw, 34px) clamp(14px, 3vw, 34px) auto; margin: 0;
   width: min(345px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); overflow: auto;
@@ -1224,21 +1241,38 @@ h2 {
   box-shadow: 4px 5px #090e0c99; scrollbar-color: #658772 #18251f;
 }
 .field-guide::backdrop { background: #0b0d101e; }
-.field-guide header { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: #263c33; border-bottom: 2px solid #506c58; }
+.field-guide header { display: flex; align-items: center; gap: 12px; padding: 6px 12px; background: #263c33; border-bottom: 2px solid #506c58; }
 .field-guide header h2 { flex: 1; margin: 0; color: #fff0d2; font-size: 18px; }
 .guide-pages { display: flex; padding: 8px 16px 0; gap: 4px; }
-.guide-pages button, .field-guide footer button { min-height: 40px; padding: 4px 12px; color: #d3d8c8; font: inherit; font-weight: bold; border: 1px solid transparent; background: transparent; }
+.guide-pages button { min-height: 40px; padding: 4px 12px; color: #d3d8c8; font: inherit; font-weight: bold; border: 1px solid transparent; background: transparent; }
 .guide-pages button[aria-pressed="true"] { border-bottom: 2px solid #e3c681; color: #ffe2a2; background: #23332a; }
-.guide-pages button:hover, .field-guide footer button:hover { color: white; background: #283c31; }
+.guide-pages button:hover { color: white; background: #283c31; }
 .guide-tip { margin: 0 0 14px; font-size: 14px; line-height: 1.4; color: #dad3be; }
-.field-guide footer { padding: 4px 12px; border-top: 1px solid #415849; }
-.field-guide footer button { color: #e8cd94; }
 .field-guide section { padding: 12px 16px 16px; }
 .field-guide section + section { border-top: 1px solid #3b4f43; }
 .field-guide h3 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; color: #e8c57d; }
-.guide-bindings { display: grid; gap: 8px; margin: 0; font-size: 14px; }
-.guide-bindings div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.guide-bindings dd { margin: 0; color: #b6d4bf; text-align: right; }
+.guide-bindings { display: grid; margin: 0; font-size: 14px; }
+.guide-bindings > div {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 6px 12px; min-height: 44px; padding: 6px 0; border-top: 1px solid #34493e;
+}
+.guide-bindings dd { margin: 0; }
+.guide-input { display: inline-flex; align-items: center; gap: 6px; }
+.guide-input:not(.guide-keys), .guide-input kbd {
+  padding: 4px 7px;
+  border: 1px solid #759b81;
+  border-radius: 3px;
+  background: #253e31;
+  color: #d2f5d4;
+  font: 700 12px/1.2 monospace;
+  box-shadow: 0 0 8px #9fd3a329;
+}
+.guide-input kbd {
+  min-width: 26px; text-align: center;
+  border-color: #a68d57; border-bottom-width: 3px;
+  background: #363021; color: #ffe2a2; box-shadow: 0 0 8px #e3c68129;
+}
+.guide-input.guide-exit { letter-spacing: 0; text-transform: uppercase; }
 .guide-audio { display: grid; gap: 5px; }
 .guide-light { display: flex; gap: 4px; margin: 14px 0 0; padding: 0; border: none; }
 .guide-light legend { margin-bottom: 5px; color: #c3cbba; font-size: 13px; font-weight: bold; }

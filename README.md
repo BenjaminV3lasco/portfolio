@@ -33,7 +33,7 @@ También agregué un **Modo Clásico** para ver el contenido de forma más direc
 - Acercamiento progresivo a los objetos de las secciones y regreso animado a la habitación. Los paneles se abren al llegar, dejando el objeto centrado a un lado o arriba en el celular. El osito conserva solamente su sonido.
 - Modo clásico con tabs.
 - En **Opciones → Ajustes → Idioma** podés elegir **Español** o **English** sin salir de la habitación. La elección se guarda en este navegador. El PDF del CV y los videos se mantienen en su idioma original.
-- En **Opciones → Ajustes** podés activar la música y los efectos por separado, y elegir cómo se muestra el indicador al acercar el puntero: **Pulso suave** o **Luz fija**. **Controles** reúne las acciones de la habitación. Cerrá el menú con Volver, Escape o un clic afuera.
+- Abrí **Opciones** con el engranaje. En **Ajustes** podés activar la música y los efectos por separado, y elegir cómo se muestra el indicador al acercar el puntero: **Pulso suave** o **Luz fija**. **Controles** reúne las acciones de la habitación. Cerrá el menú con la flecha, Escape o un clic afuera.
 - Efectos de sonido diferenciados, con control independiente de la música y preferencia guardada.
 - Descarga directa del CV.
 - Links de contacto a correo, GitHub y LinkedIn.
