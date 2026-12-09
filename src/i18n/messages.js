@@ -154,6 +154,7 @@ export const english = {
   "Proyecto personal": "Personal project",
   "Público": "Public",
   "Privado": "Private",
+  "Demo privada": "Private demo",
   "Vista 3D no disponible": "3D view unavailable",
   "Sitio": "Website",
   "Lista de tareas": "Task Tracker",

@@ -85,7 +85,7 @@ export const sections = {
         status: "Público",
         tech: ["React", "JavaScript", "CSS", "Vercel"],
         actions: [
-          { label: "Demo", href: "https://lista-tareas-2qf6e6qj5-benjaminv3lascos-projects.vercel.app" },
+          { label: "Demo privada", disabled: true },
           { label: "GitHub", href: "https://github.com/BenjaminV3lasco/lista-tareas" },
         ],
       },
