@@ -33,25 +33,18 @@ courses.forEach((course) => checkChain(course.id));
 
 const edges = courses.flatMap(course => ["regular", "approved"].flatMap(kind =>
   course[kind].map(from => ({ from, to: course.id, kind }))));
-function checkLayout(selected, wholePlan) {
-  const graph = layoutCourseGraph(courses, edges, selected, wholePlan, 260, 164);
+function checkLayout(selected) {
+  const graph = layoutCourseGraph(courses, edges, selected, 260, 164);
   const byId = new Map(graph.nodes.map(node => [node.id, node]));
-  const required = wholePlan ? edges : edges.filter(e => e.from === selected || e.to === selected);
+  const required = edges.filter(e => e.from === selected || e.to === selected);
   assert.equal(byId.size, graph.nodes.length, "Una tarjeta por materia");
-  assert.deepEqual(new Set(byId.keys()), wholePlan ? ids : new Set([selected, ...required.flatMap(e => [e.from, e.to])]));
+  assert.deepEqual(new Set(byId.keys()), new Set([selected, ...required.flatMap(e => [e.from, e.to])]));
   assert.deepEqual(graph.links.map(({ from, to, kind }) => ({ from, to, kind })), required);
   for (const { from, to, points } of graph.links) {
     assert(byId.get(from).y + 164 < byId.get(to).y, "Cada correlativa precede a su destino");
     assert(points.length >= 2 && points.every(p => Number.isFinite(p.x) && Number.isFinite(p.y)));
   }
 }
-checkLayout("9", true);
-const overview = layoutCourseGraph(courses, edges, "9", true, 260, 164);
-const emphasis = (from, to) => overview.links.find(edge => edge.from === from && edge.to === to).emphasis;
-assert.equal(emphasis("9", "16"), 2);  // Direct successor.
-assert.equal(emphasis("16", "23"), 1); // Continues from the selected course.
-assert.equal(emphasis("2", "6"), 1);   // Leads to the selected course.
-assert.equal(emphasis("15", "23"), 0); // Another route that joins downstream.
-courses.forEach(course => checkLayout(course.id, false));
+courses.forEach(course => checkLayout(course.id));
 console.log(`Mapa académico OK: 45 recorridos sin duplicados y ${edges.length} conexiones para cursar.`);
 console.log("Datos académicos OK: 43 de 45 aprobadas, incluidas Bioinformática y las dos optativas.");

@@ -1491,12 +1491,8 @@ h2 {
 .tree-lines .reference-line path { stroke: #8eb9d2; stroke-dasharray: 5 4; }
 .course-edge, .course-edge-key .approved { color: #e7c27b; }
 .course-edge.regular, .course-edge-key .regular { color: #98cbe4; }
-.course-edge { opacity: 0.40; }
-.course-edge.chain { opacity: 0.88; }
-.course-edge.direct { opacity: 1; }
-.course-edge polyline { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.course-edge polyline { fill: none; stroke: currentColor; stroke-width: 3; stroke-linejoin: round; }
 .course-edge.regular polyline { stroke-dasharray: 7 4; }
-.course-edge.direct polyline { stroke-width: 3; }
 .course-edge polygon { fill: currentColor; }
 .course-edge-key { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 10px; color: #d7ddce; font-size: 14px; }
 .course-edge-key .regular::before, .course-edge-key .approved::before { content: ""; display: inline-block; width: 22px; margin-right: 6px; border-top: 2px solid; vertical-align: middle; }
