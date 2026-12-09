@@ -10,20 +10,25 @@ export function PhoneKeypad({ surfaceRef, interaction, onPress }) {
     interaction.current.hovered = interaction.current.focused = interaction.current.pressed = null;
   }, [interaction]);
 
+  function setKey(field, digit) {
+    interaction.current[field] = digit;
+    interaction.current.invalidate?.();
+  }
+
   function press(digit) {
     clearTimeout(releaseTimer.current);
-    interaction.current.pressed = digit;
+    setKey("pressed", digit);
     onPress(digit);
-    releaseTimer.current = setTimeout(() => { interaction.current.pressed = null; }, 150);
+    releaseTimer.current = setTimeout(() => setKey("pressed", null), 150);
   }
 
   return <div ref={surfaceRef} className="phone-keypad" role="group" aria-label={t("Teclado del teléfono")}>
     {phoneKeys.map(({ digit }) => <button key={digit} type="button" data-sfx="none"
       aria-label={t("Marcar {digit}", { digit })}
-      onPointerEnter={() => { interaction.current.hovered = digit; }}
-      onPointerLeave={() => { interaction.current.hovered = null; }}
-      onFocus={event => { interaction.current.focused = event.currentTarget.matches(":focus-visible") ? digit : null; }}
-      onBlur={() => { interaction.current.focused = null; }}
+      onPointerEnter={() => setKey("hovered", digit)}
+      onPointerLeave={() => setKey("hovered", null)}
+      onFocus={event => setKey("focused", event.currentTarget.matches(":focus-visible") ? digit : null)}
+      onBlur={() => setKey("focused", null)}
       onClick={() => press(digit)} />)}
   </div>;
 }

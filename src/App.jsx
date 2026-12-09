@@ -1,9 +1,7 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RetroRoom } from "./components/RetroRoom.jsx";
-import { SkillsTree } from "./components/SkillsTree.jsx";
 import { CursorCompanion } from "./components/CursorCompanion.jsx";
-import { AcademicMap } from "./components/AcademicMap.jsx";
 import { ProjectComputer } from "./components/ProjectComputer.jsx";
 import { RetroVideo } from "./components/RetroVideo.jsx";
 import { FocusedPanel } from "./components/FocusedPanel.jsx";
@@ -16,9 +14,28 @@ import { sectionsFor } from "./i18n/content.js";
 import { useLanguage } from "./i18n/Language.jsx";
 import * as THREE from "three";
 
+const SkillsTree = lazy(() => import("./components/SkillsTree.jsx").then(m => ({ default: m.SkillsTree })));
+const AcademicMap = lazy(() => import("./components/AcademicMap.jsx").then(m => ({ default: m.AcademicMap })));
+
+// Keep the WebGL layer near 1600 x 1000 pixels even on 4K displays. DOM text stays native.
+function roomPixelRatio() {
+  return Math.min(window.devicePixelRatio || 1, 1, Math.sqrt(1_600_000 / Math.max(1, window.innerWidth * window.innerHeight)));
+}
+
+function cacheRoomShadows({ gl }) {
+  gl.shadowMap.autoUpdate = false;
+  gl.shadowMap.needsUpdate = true;
+}
+
 export default function App() {
   const { language, setLanguage, t } = useLanguage();
   const sections = sectionsFor(language);
+  const [roomDpr, setRoomDpr] = useState(roomPixelRatio);
+  useEffect(() => {
+    const resize = () => setRoomDpr(roomPixelRatio());
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, []);
   const [mode, setMode] = useState("menu");
   const [activeSection, setActiveSection] = useState(null);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -41,6 +58,7 @@ export default function App() {
   const handleViewReady = useCallback(() => setViewReady(true), []);
   const [hoveredSection, setHoveredSection] = useState(null);
   const [tooltip, setTooltip] = useState({ visible: false, label: "", x: 0, y: 0 });
+  const tooltipElement = useRef(null);
   const [classicSection, setClassicSection] = useState("about");
   const [isMusicEnabled, setIsMusicEnabled] = useState(false);
   const [musicError, setMusicError] = useState(false);
@@ -146,12 +164,10 @@ export default function App() {
   }
 
   function moveTooltip(event) {
-    if (!canExploreObjects || !tooltip.visible) return;
-    setTooltip((current) => ({
-      ...current,
-      x: event.clientX,
-      y: event.clientY,
-    }));
+    const element = tooltipElement.current;
+    if (!canExploreObjects || !element) return;
+    element.style.left = Math.max(0, Math.min(event.clientX, window.innerWidth - 220)) + "px";
+    element.style.top = Math.max(0, Math.min(event.clientY, window.innerHeight - 85)) + "px";
   }
 
   function getAudioContext() {
@@ -307,14 +323,16 @@ export default function App() {
 
   return (
     <main className="app-shell" onClickCapture={handleInterfaceClick} onPointerOver={handleInterfaceHover} onFocusCapture={handleInterfaceHover}>
-      <audio ref={audioRef} loop preload="auto" src="/audio/ambient-loop.mp3" />
+      <audio ref={audioRef} loop preload="none" src="/audio/ambient-loop.mp3" />
       <audio ref={teddyAudioRef} preload="auto" src="/audio/teddy-sound.mp3" />
 
       <Canvas
         style={{ pointerEvents: canExploreObjects ? "auto" : "none" }}
         camera={{ position: [3.45, 1.55, 4.35], fov: 50 }}
         shadows
-        dpr={[1, 1.6]}
+        frameloop="demand"
+        dpr={roomDpr}
+        onCreated={cacheRoomShadows}
         gl={{ antialias: false }}
       >
         <color attach="background" args={["#171419"]} />
@@ -342,7 +360,7 @@ export default function App() {
         <InspectionLight sectionId={activeSection} />
 
         <Suspense fallback={null}>
-          <CameraRig mode={mode} activeSection={activeSection} onViewReady={handleViewReady} onRoomReady={finishEntering} computerSurface={computerSurface} />
+          <CameraRig viewReady={viewReady} mode={mode} activeSection={activeSection} onViewReady={handleViewReady} onRoomReady={finishEntering} computerSurface={computerSurface} />
           <RetroRoom
             phoneSurface={phoneSurface}
             phoneInteraction={phoneInteraction}
@@ -446,7 +464,7 @@ export default function App() {
       )}
 
       {tooltip.visible && (
-        <div className="object-tooltip" style={{ left: Math.max(0, Math.min(tooltip.x, window.innerWidth - 220)), top: Math.max(0, Math.min(tooltip.y, window.innerHeight - 85)), maxWidth: 180 }}>
+        <div ref={tooltipElement} className="object-tooltip" style={{ left: Math.max(0, Math.min(tooltip.x, window.innerWidth - 220)), top: Math.max(0, Math.min(tooltip.y, window.innerHeight - 85)), maxWidth: 180 }}>
           {t(tooltip.label)}
         </div>
       )}
@@ -665,10 +683,10 @@ function SectionDetails({ section, onSound }) {
       )}
 
       {section.skillGroups && (
-        <SkillsTree />
+        <Suspense fallback={<p role="status">{t("Cargando mapa…")}</p>}><SkillsTree /></Suspense>
       )}
 
-      {academicOpen && <AcademicMap onSound={onSound} onClose={() => setAcademicOpen(false)} />}
+      {academicOpen && <Suspense fallback={<p role="status">{t("Cargando mapa…")}</p>}><AcademicMap onSound={onSound} onClose={() => setAcademicOpen(false)} /></Suspense>}
 
     </>
   );
@@ -696,8 +714,9 @@ function InspectionLight({ sectionId }) {
   return <pointLight ref={light} position={[0, 1, 0]} intensity={0} color="#f1e5d2" distance={2.8} />;
 }
 
-function CameraRig({ mode, activeSection, onViewReady, onRoomReady, computerSurface }) {
-  const { camera, size, scene } = useThree();
+function CameraRig({ mode, activeSection, viewReady, onViewReady, onRoomReady, computerSurface }) {
+  const { camera, size, scene, invalidate } = useThree();
+  useEffect(() => { invalidate(); }, [mode, activeSection, viewReady, size.width, size.height, invalidate]);
   const computerOpen = activeSection === "projects";
   const target = useRef(new THREE.Vector3(0, 0.15, -2.05));
   const framedPosition = useMemo(() => new THREE.Vector3(), []);
@@ -799,6 +818,7 @@ function CameraRig({ mode, activeSection, onViewReady, onRoomReady, computerSurf
     motion.elapsed += Math.min(delta, 0.1);
     // Camera travel is an intentional navigation action, never a one-frame teleport.
     const progress = Math.min(motion.elapsed / motion.duration, 1);
+    if (progress < 1) invalidate();
     const eased = easeCameraTravel(progress);
     camera.position.lerpVectors(motion.position, framedPosition, eased);
     camera.fov = THREE.MathUtils.lerp(motion.fov, fov, eased);

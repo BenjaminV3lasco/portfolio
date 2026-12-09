@@ -1,5 +1,5 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import React, { createContext, useContext, useEffect, useMemo, useRef } from "react";
+import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { deskTop, deskItems, onDesk, phoneKeys, phoneKeySize } from "../data/deskLayout.js";
 
@@ -9,9 +9,11 @@ import { ArcadeMug, ArcadeStick, ChipPrint } from "./ArcadeProps.jsx";
 const ProximityContext = createContext(null);
 
 function useHintPulse() {
+  const invalidate = useThree(state => state.invalidate);
   const phase = useRef(0);
   const proximity = useRef(0);
-  return (weight, cursor, delta) => {
+  return (weight, cursor, elapsed) => {
+    const delta = Math.min(elapsed, 0.1);
     if (!cursor.enabled) {
       phase.current = proximity.current = 0;
       return 0;
@@ -25,6 +27,7 @@ function useHintPulse() {
       return 0;
     }
 
+    if ((cursor.pulsing && target > 0) || Math.abs(target - proximity.current) > 0.001) invalidate();
     phase.current = (phase.current + delta / 2.4) % 1;
     const intensity = cursor.pulsing ? 0.62 + 0.38 * Math.sin(2 * Math.PI * phase.current) : 0.65;
     return proximity.current * intensity;
@@ -93,16 +96,22 @@ export function RetroRoom({
 }) {
   const proximity = useRef({ x: 0, y: 0, visible: false, enabled: false });
   const eventSource = useThree(state => state.events.connected);
+  const invalidate = useThree(state => state.invalidate);
   proximity.current.enabled = proximityEnabled;
   proximity.current.pulsing = pulseHints;
   proximity.current.overObject = Boolean(hoveredSection);
+  useEffect(() => { invalidate(); }, [proximityEnabled, pulseHints, hoveredSection, invalidate]);
   useEffect(() => {
     function move(event) {
       proximity.current.visible = event.pointerType === "mouse" || event.pointerType === "pen";
       proximity.current.x = event.clientX;
       proximity.current.y = event.clientY;
+      if (proximity.current.enabled) invalidate();
     }
-    function hide() { proximity.current.visible = false; }
+    function hide() {
+      proximity.current.visible = false;
+      if (proximity.current.enabled) invalidate();
+    }
     if (!eventSource) return;
     eventSource.addEventListener("pointermove", move, { capture: true, passive: true });
     eventSource.addEventListener("pointerleave", hide);
@@ -116,7 +125,7 @@ export function RetroRoom({
       window.removeEventListener("blur", hide);
       document.documentElement.removeEventListener("pointerleave", hide);
     };
-  }, [eventSource]);
+  }, [eventSource, invalidate]);
   return (
     <ProximityContext.Provider value={proximity}>
     <group position={[0, -1.15, 0]}>
@@ -526,14 +535,13 @@ function TeddyBear({ onTeddyPress }) {
   const muzzle = useRef(null);
   const samplePulse = useHintPulse();
   const projected = useMemo(() => new THREE.Vector3(), []);
-  useFrame(({ camera, gl }, delta) => {
+  useFrame(({ camera, size }, delta) => {
     const cursor = proximity.current;
     let glow = 0;
     if (cursor.enabled && cursor.visible) {
       nose.current.getWorldPosition(projected).project(camera);
-      const rect = gl.domElement.getBoundingClientRect();
-      const x = rect.left + (1 + projected.x) * rect.width / 2;
-      const y = rect.top + (1 - projected.y) * rect.height / 2;
+      const x = size.left + (1 + projected.x) * size.width / 2;
+      const y = size.top + (1 - projected.y) * size.height / 2;
       if (Math.abs(projected.z) <= 1) glow = 1 - THREE.MathUtils.smoothstep(Math.hypot(x - cursor.x, y - cursor.y), 8, 62);
     }
     const signal = samplePulse(glow, cursor, delta);
@@ -650,6 +658,23 @@ function Leg({ x, z }) {
   );
 }
 
+function KeyboardKeys() {
+  const keys = useRef(null);
+  useLayoutEffect(() => {
+    const matrix = new THREE.Matrix4();
+    for (let i = 0; i < 30; i++) {
+      keys.current.setMatrixAt(i, matrix.makeTranslation((i % 10) * 0.07, 0, Math.floor(i / 10) * 0.065));
+    }
+    keys.current.instanceMatrix.needsUpdate = true;
+    keys.current.computeBoundingSphere();
+  }, []);
+  return <instancedMesh ref={keys} args={[undefined, undefined, 30]}
+    position={[deskItems.keyboard.x - deskItems.monitor.x - 0.34, deskTop + 0.046 - 1.29, deskItems.keyboard.z - deskItems.monitor.z - 0.065]}>
+    <boxGeometry args={[0.052, 0.012, 0.045]} />
+    <primitive object={plasticMaterial} attach="material" />
+  </instancedMesh>;
+}
+
 function Computer({ active, hovered, onClick, onPointerMove, onPointerOut, onPointerOver }) {
   const screen = useRef();
   const casing = useRef();
@@ -718,12 +743,7 @@ function Computer({ active, hovered, onClick, onPointerMove, onPointerOut, onPoi
         <boxGeometry args={[0.82, 0.04, 0.22]} />
         <meshStandardMaterial color="#222328" roughness={0.9} flatShading />
       </mesh>
-      {[0, 1, 2].flatMap(row => Array.from({ length: 10 }, (_, column) => (
-        <mesh key={`key-${row}-${column}`} position={[deskItems.keyboard.x - deskItems.monitor.x - 0.34 + column * 0.07, deskTop + 0.046 - 1.29, deskItems.keyboard.z - deskItems.monitor.z - 0.065 + row * 0.065]}>
-          <boxGeometry args={[0.052, 0.012, 0.045]} />
-          <primitive object={plasticMaterial} attach="material" />
-        </mesh>
-      )))}
+      <KeyboardKeys />
       <group position={[deskItems.mouse.x - deskItems.monitor.x, deskTop - 1.29, deskItems.mouse.z - deskItems.monitor.z]}>
         <mesh castShadow receiveShadow position={[0, 0.0225, 0]}><boxGeometry args={[0.16, 0.045, 0.2]} /><meshStandardMaterial color="#a6a99f" map={plasticTexture} roughness={0.78} /></mesh>
         <mesh position={[0, 0.047, -0.025]}><boxGeometry args={[0.006, 0.004, 0.125]} /><primitive object={darkMaterial} attach="material" /></mesh>
@@ -985,7 +1005,13 @@ function Phone({ activeSection, hoveredSection, onHoverSection, onMovePointer, o
     new THREE.Vector3(-0.33, 0.03, 0.2), new THREE.Vector3(-0.29, 0.1, 0.15),
   ]), []);
 
+  const invalidate = useThree(state => state.invalidate);
+  useEffect(() => {
+    interaction.current.invalidate = invalidate;
+    return () => { delete interaction.current.invalidate; };
+  }, [interaction, invalidate]);
   useFrame(({ camera, size }, delta) => {
+    if (!surfaceRef.current && !isActive && !keys.current.some(key => key?.children[0].material.emissiveIntensity > 0.001)) return;
     const state = interaction.current;
     keys.current.forEach((key, index) => {
       if (!key) return;
@@ -993,7 +1019,10 @@ function Phone({ activeSection, hoveredSection, onHoverSection, onMovePointer, o
       const lit = state.hovered === digit || state.focused === digit || state.pressed === digit;
       key.children[0].material.emissiveIntensity = THREE.MathUtils.damp(key.children[0].material.emissiveIntensity, lit ? 0.85 : 0, 14, Math.min(delta, 0.1));
       key.children[0].material.color.lerp(lit ? litKeyColor : keyColor, 1 - Math.exp(-14 * Math.min(delta, 0.1)));
-      key.position.y = THREE.MathUtils.damp(key.position.y, phoneKeySize.centerY - (state.pressed === digit ? 0.006 : 0), 24, Math.min(delta, 0.1));
+      const targetY = phoneKeySize.centerY - (state.pressed === digit ? 0.006 : 0);
+      key.position.y = THREE.MathUtils.damp(key.position.y, targetY, 24, Math.min(delta, 0.1));
+      if (Math.abs(key.position.y - targetY) > 0.0001 ||
+          Math.abs(key.children[0].material.emissiveIntensity - (lit ? 0.85 : 0)) > 0.001) invalidate();
       const button = surfaceRef.current?.children[index];
       if (!button) return;
       key.updateWorldMatrix(true, false);
@@ -1240,13 +1269,15 @@ function SeatedPerson() {
       materials.current = [];
     };
   }, []);
-  useFrame(({ camera }) => {
+  useFrame(({ camera, gl }) => {
     const opacity = THREE.MathUtils.smoothstep(camera.position.distanceTo(head), 0.9, 1.85);
     group.current.visible = opacity > 0.001;
     materials.current.forEach(({ material, mesh, castShadow }) => {
       material.opacity = opacity;
       material.depthWrite = opacity > 0.99;
-      mesh.castShadow = castShadow && opacity > 0.99;
+      const casts = castShadow && opacity > 0.99;
+      if (mesh.castShadow !== casts) gl.shadowMap.needsUpdate = true;
+      mesh.castShadow = casts;
     });
   });
   return <group ref={group}><ChairAndPerson /></group>;

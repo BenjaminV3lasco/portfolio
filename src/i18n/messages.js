@@ -85,6 +85,7 @@ export const english = {
   "Árbol de conexiones entre tecnologías": "Technology skill tree",
   "Conexiones de aprendizaje y uso conjunto; no son requisitos académicos obligatorios.": "These connections show what I learn or use together, not formal prerequisites.",
   "Ajustar vista": "Fit to view",
+  "Cargando mapa…": "Loading map…",
   "Recorrido de la materia": "Course path",
   "Materias del año": "Courses by year",
   "Correlativas para cursar": "Course prerequisites",
