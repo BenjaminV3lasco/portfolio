@@ -495,8 +495,8 @@ function RedSofa({ onTeddyPress }) {
         <boxGeometry args={[0.2, 0.72, 1.58]} />
         <meshStandardMaterial color="#641b25" map={fabricTexture} roughness={0.95} flatShading />
       </mesh>
-      <SofaArm z={-0.9} />
-      <SofaArm z={0.9} />
+      <SofaArm z={-0.86} />
+      <SofaArm z={0.86} />
       <mesh castShadow receiveShadow position={[0.32, 0.49, -0.39]}>
         <boxGeometry args={[0.42, 0.12, 0.66]} />
         <meshStandardMaterial color="#a62c38" map={fabricTexture} roughness={0.98} flatShading />
@@ -678,20 +678,18 @@ function KeyboardKeys() {
 function Computer({ active, hovered, onClick, onPointerMove, onPointerOut, onPointerOver }) {
   const screen = useRef();
   const casing = useRef();
-  const casingHint = useRef(0);
-  const hintColor = useMemo(() => new THREE.Color("#397f70"), []);
+  const screenHint = useRef(0);
+  const screenBase = useRef(0.55);
   const localLight = useRef();
   const focusedColor = useMemo(() => new THREE.Color("#66736e"), []);
   const roomColor = useMemo(() => new THREE.Color("#c7bda7"), []);
-  const baseColor = useMemo(() => roomColor.clone(), [roomColor]);
 
   useFrame((_, delta) => {
     const blend = 1 - Math.exp(-3 * Math.min(delta, 0.1));
-    screen.current.material.emissiveIntensity = THREE.MathUtils.lerp(screen.current.material.emissiveIntensity, active ? 0.15 : 0.55, blend);
+    screenBase.current = THREE.MathUtils.lerp(screenBase.current, active ? 0.15 : 0.55, blend);
+    screen.current.material.emissiveIntensity = screenBase.current + screenHint.current * 0.85;
     localLight.current.intensity = THREE.MathUtils.lerp(localLight.current.intensity, active ? 0.15 : 2.2, blend);
-    baseColor.lerp(active ? focusedColor : roomColor, blend);
-    // Beside the bright CRT, a mint tint stays visible where extra emission would wash out.
-    casing.current.color.copy(baseColor).lerp(hintColor, casingHint.current * 0.9);
+    casing.current.color.lerp(active ? focusedColor : roomColor, blend);
   });
 
   return (
@@ -720,9 +718,9 @@ function Computer({ active, hovered, onClick, onPointerMove, onPointerOut, onPoi
         <boxGeometry args={[0.18, 0.15, 0.16]} />
         <primitive object={plasticMaterial} attach="material" />
       </mesh>
-      <mesh ref={screen} position={[0, 0.22, 0.091]}>
+      <mesh ref={screen} name="monitor-screen" position={[0, 0.22, 0.091]}>
         <boxGeometry args={[0.68, 0.43, 0.035]} />
-        <meshStandardMaterial color="#10261a" emissive="#2be869" emissiveIntensity={1.1} flatShading />
+        <meshStandardMaterial color="#10261a" emissive="#2be869" emissiveIntensity={0.55} flatShading />
       </mesh>
       {!active && <LabelPlane text="PROYECTOS" color="#d2e9d5" width={0.5} height={0.09} position={[0, 0.36, 0.116]} />}
       {!active && [0.25, 0.17, 0.09].map((y, index) => <mesh key={y} position={[-0.07, y, 0.115]}><boxGeometry args={[0.4 - index * 0.08, 0.018, 0.004]} /><meshBasicMaterial color="#a3d0ad" /></mesh>)}
@@ -750,7 +748,7 @@ function Computer({ active, hovered, onClick, onPointerMove, onPointerOut, onPoi
         <mesh position={[0, 0.052, -0.015]}><boxGeometry args={[0.025, 0.01, 0.04]} /><primitive object={darkMaterial} attach="material" /></mesh>
       </group>
       <LabelPlane text="RETRO PC" color="#46594d" width={0.25} height={0.045} position={[0.1, -0.065, 0.083]} />
-      <StatusLight active={active || hovered} signalRef={casingHint} position={[0.39, 0.45, 0.09]} />
+      <StatusLight active={active || hovered} signalRef={screenHint} position={[0.39, 0.45, 0.09]} />
     </group>
   );
 }
@@ -775,11 +773,11 @@ function Whiteboard({ activeSection, hoveredSection, onHoverSection, onMovePoint
     >
       <mesh castShadow position={[0, 0, 0.068]}>
         <boxGeometry args={[1.62, 1.02, 0.02]} />
-        <meshStandardMaterial name="room-accent" color={isActive ? "#d8dfd4" : "#b7c5bc"} roughness={0.9} flatShading />
+        <meshStandardMaterial color={isActive ? "#d8dfd4" : "#b7c5bc"} roughness={0.9} flatShading />
       </mesh>
       <mesh castShadow receiveShadow position={[0, 0, 0.009]}>
         <boxGeometry args={[1.76, 1.14, 0.098]} />
-        <meshStandardMaterial color="#24272c" roughness={0.9} flatShading />
+        <meshStandardMaterial name="skills-frame" color="#24272c" roughness={0.9} flatShading />
       </mesh>
       <mesh position={[0, -0.52, 0.08]}>
         <boxGeometry args={[1.65, 0.08, 0.08]} />
@@ -821,7 +819,7 @@ function Whiteboard({ activeSection, hoveredSection, onHoverSection, onMovePoint
         <boxGeometry args={[0.28, 0.2, 0.035]} />
         <meshStandardMaterial color="#8f6d5d" roughness={0.8} flatShading />
       </mesh>
-      <StatusLight active={isActive || isHovered} position={[0.65, 0.4, 0.1]} />
+      <StatusLight active={isActive || isHovered} accentMaterial="skills-frame" position={[0.65, 0.4, 0.1]} />
     </group>
   );
 }
@@ -858,7 +856,7 @@ function EducationDistrict({
 
   return (
     <group
-      position={[1.55, 2.08, -3.62]}
+      position={[1.55, 2.08, -3.627]}
       scale={0.9}
       onClick={(event) => {
         event.stopPropagation();
