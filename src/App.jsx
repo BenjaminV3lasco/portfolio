@@ -27,6 +27,22 @@ function cacheRoomShadows({ gl }) {
   gl.shadowMap.needsUpdate = true;
 }
 
+class RoomBoundary extends React.Component {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() { this.props.onUnavailable(); }
+  render() { return this.state.failed ? null : this.props.children; }
+}
+
+function WatchRoomContext({ onUnavailable }) {
+  const canvas = useThree(state => state.gl.domElement);
+  useEffect(() => {
+    canvas.addEventListener("webglcontextlost", onUnavailable);
+    return () => canvas.removeEventListener("webglcontextlost", onUnavailable);
+  }, [canvas, onUnavailable]);
+  return null;
+}
+
 export default function App() {
   const { language, setLanguage, t } = useLanguage();
   const sections = sectionsFor(language);
@@ -38,6 +54,26 @@ export default function App() {
   }, []);
   const [mode, setMode] = useState("menu");
   const [activeSection, setActiveSection] = useState(null);
+  const [roomAvailable, setRoomAvailable] = useState(null);
+  const enterFallback = useCallback(() => {
+    setRoomAvailable(false);
+    setActiveSection(null);
+    setMode("classic");
+  }, []);
+  const checkedRoom = useRef(false);
+  useEffect(() => {
+    if (checkedRoom.current) return;
+    checkedRoom.current = true;
+    try {
+      const context = document.createElement("canvas").getContext("webgl2");
+      if (context) {
+        context.getExtension("WEBGL_lose_context")?.loseContext();
+        setRoomAvailable(true);
+        return;
+      }
+    } catch { /* The classic portfolio does not require WebGL. */ }
+    enterFallback();
+  }, [enterFallback]);
   const [guideOpen, setGuideOpen] = useState(false);
   const [pulseHints, setPulseHints] = useState(() => {
     try {
@@ -326,7 +362,7 @@ export default function App() {
       <audio ref={audioRef} loop preload="none" src="/audio/ambient-loop.mp3" />
       <audio ref={teddyAudioRef} preload="auto" src="/audio/teddy-sound.mp3" />
 
-      <Canvas
+      {roomAvailable && <RoomBoundary onUnavailable={enterFallback}><Canvas
         style={{ pointerEvents: canExploreObjects ? "auto" : "none" }}
         camera={{ position: [3.45, 1.55, 4.35], fov: 50 }}
         shadows
@@ -335,6 +371,7 @@ export default function App() {
         onCreated={cacheRoomShadows}
         gl={{ antialias: false }}
       >
+        <WatchRoomContext onUnavailable={enterFallback} />
         <color attach="background" args={["#171419"]} />
         <fog attach="fog" args={["#171419", 5, 13]} />
         <ambientLight intensity={0.54} />
@@ -387,7 +424,7 @@ export default function App() {
             onUnhoverSection={clearObjectHover}
           />
         </Suspense>
-      </Canvas>
+      </Canvas></RoomBoundary>}
 
       {(mode === "menu" || mode === "entering") && (
         <section className={`start-screen ${mode === "entering" ? "leaving" : ""}`} aria-label={t("Menu inicial")}>
@@ -397,8 +434,9 @@ export default function App() {
             <p className="press-start">{t("PRESIONA INICIAR")}</p>
           </div>
           <nav className="main-menu" aria-label={t("Menu del portfolio")}>
-            {menuItems.map((item) => (
-              <button key={item.id} type="button" data-sfx={item.id === "start" ? "start" : "open"} onClick={() => selectMenuItem(item.id)}>
+            {menuItems.filter(item => roomAvailable !== false || item.id !== "start").map((item) => (
+              <button key={item.id} type="button" disabled={item.id === "start" && !roomAvailable}
+                data-sfx={item.id === "start" ? "start" : "open"} onClick={() => selectMenuItem(item.id)}>
                 {t(item.label)}
               </button>
             ))}
@@ -436,6 +474,7 @@ export default function App() {
           </button>
           <p className="eyebrow">{t("Modo clásico")}</p>
           <h1>{t("VISTA RÁPIDA")}</h1>
+          {roomAvailable === false && <p role="status">{t("Vista 3D no disponible")}</p>}
           <nav className="classic-tabs" aria-label={t("Secciones rápidas")}>
             {Object.entries(sections).map(([id, section]) => (
               <button
